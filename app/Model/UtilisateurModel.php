@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Utils\Config;
+use App\Utils\DatabaseFactory;
+use PDO;
+
+class UtilisateurModel
+{
+    private PDO $db;
+
+    public function __construct(Config $config)
+    {
+        $this->db = DatabaseFactory::create($config);
+    }
+
+    /**
+     * Inscription d'un utilisateur
+     */
+    public function inscrire(
+        string $nom,
+        string $email,
+        string $motDePasse
+    ): bool {
+
+        $hash = password_hash(
+            $motDePasse,
+            PASSWORD_DEFAULT
+        );
+
+        $sql = "INSERT INTO utilisateurs
+                (nom, email, mot_de_passe)
+                VALUES (:nom, :email, :password)";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':nom' => trim($nom),
+            ':email' => strtolower(trim($email)),
+            ':password' => $hash
+        ]);
+    }
+
+    /**
+     * Recherche un utilisateur par email
+     */
+    public function trouverParEmail(string $email): ?array
+    {
+        $sql = "SELECT *
+                FROM utilisateurs
+                WHERE email = :email
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute([
+            ':email' => strtolower(trim($email))
+        ]);
+
+        $utilisateur = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $utilisateur ?: null;
+    }
+
+    /**
+     * Vérification des identifiants
+     */
+    public function authentifier(
+        string $email,
+        string $motDePasse
+    ): ?array {
+
+        $utilisateur = $this->trouverParEmail($email);
+
+        if (!$utilisateur) {
+            return null;
+        }
+
+        if ((int)$utilisateur['actif'] !== 1) {
+            return null;
+        }
+
+        if (!password_verify(
+            $motDePasse,
+            $utilisateur['mot_de_passe']
+        )) {
+            return null;
+        }
+
+        // Retirer le hash avant de retourner les données
+        unset($utilisateur['mot_de_passe']);
+
+        return $utilisateur;
+    }
+
+    /**
+     * Recherche par ID
+     */
+    public function trouverParId(int $id): ?array
+    {
+        $sql = "SELECT id, nom, email, role, actif, date_creation
+                FROM utilisateurs
+                WHERE id = :id
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute([':id' => $id]);
+
+        $utilisateur = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $utilisateur ?: null;
+    }
+
+    /**
+     * Vérifier si l'email existe déjà
+     */
+    public function emailExiste(string $email): bool
+    {
+        return $this->trouverParEmail($email) !== null;
+    }
+}
