@@ -29,7 +29,7 @@ return [
         'dbname' => '',
         'user' => '',
         'password' => '',
-        'file_path' => __DIR__ . '/../../database.sqlite',
+        'file_path' => __DIR__ . '/../../database/flight.sqlite',
         'charset' => 'utf8mb4',
     ],
     'session' => [

@@ -4,13 +4,14 @@
  * Application routes.
  *
  * @var \flight\net\Router $router
- * @var \flight\Engine<object> $app
+ * @var \flight\Engine $app
  * @var \App\Utils\Config $config
  */
 
 use App\Controller\HomeController;
 use App\Controller\PostController;
 use App\Controller\SecurityController;
+use App\Controller\ProduitController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
 use flight\net\Router;
@@ -18,6 +19,7 @@ use flight\net\Router;
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [SecurityController::class, 'login_page']);
     $router->get('/home', [HomeController::class, 'index']);
+    $router->get('/produits', [ProduitController::class, 'index']);
     $router->get('/login_form', [SecurityController::class, 'login_page']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);

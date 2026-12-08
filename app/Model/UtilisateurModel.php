@@ -47,6 +47,9 @@ class UtilisateurModel
     /**
      * Recherche un utilisateur par email
      */
+    /**
+     * @return array{id:int,nom:string,email:string,mot_de_passe:string,role:string,date_creation:string}|null
+     */
     public function trouverParEmail(string $email): ?array
     {
         $sql = "SELECT *
@@ -67,6 +70,9 @@ class UtilisateurModel
 
     /**
      * Vérification des identifiants
+     */
+    /**
+     * @return array{id:int,nom:string,email:string,role:string,date_creation:string}|null
      */
     public function authentifier(
         string $email,
@@ -94,6 +100,9 @@ class UtilisateurModel
 
     /**
      * Recherche par ID
+     */
+    /**
+     * @return array{id:int,nom:string,email:string,role:string,date_creation:string}|null
      */
     public function trouverParId(int $id): ?array
     {

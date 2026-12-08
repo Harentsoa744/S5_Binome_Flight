@@ -12,7 +12,6 @@ class SecurityController
 {
     private UtilisateurModel $utilisateurModel;
     private const CSRF_SESSION_KEY = 'security.csrf_token';
-    private $session;
 
     public function __construct(Config $config)
     {
@@ -237,7 +236,7 @@ public function inscription(): void
             $params = session_get_cookie_params();
 
             setcookie(
-                session_name(),
+                (string) session_name(),
                 '',
                 time() - 42000,
                 $params['path'],
@@ -262,6 +261,9 @@ public function inscription(): void
 
     /**
      * Récupérer l'utilisateur connecté
+     */
+    /**
+     * @return array{id:int,nom:string,email:string,role:string}|null
      */
     public function utilisateurConnecte(): ?array
     {

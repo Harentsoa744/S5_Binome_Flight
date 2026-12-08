@@ -22,7 +22,7 @@ class HomeControllerTest extends TestCase
         $app->expects($this->once())
             ->method('render')
             ->with(
-                'welcome',
+                'home/index',
                 $this->callback(static function (array $data): bool {
                     return isset($data['message'], $data['env'], $data['debug'])
                         && $data['env'] === 'testing'

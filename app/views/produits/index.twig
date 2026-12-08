@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/theme.css">
+
+    <title>Menu - Tia Tsaky</title>
+
+    <style>
+        .produit-image {
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .produit-card {
+            transition: transform 0.2s ease;
+        }
+
+        .produit-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .prix {
+            color: #198754;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <nav class="navbar bg-primaire text-white px-4 py-3 shadow">
+        <h2 class="mb-0">Tia Tsaky</h2>
+
+        <div>
+            <a href="/home" class="btn btn-light me-2">
+                Accueil
+            </a>
+
+            <a href="/logout" class="btn btn-outline-light">
+                Déconnexion
+            </a>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+
+        <!-- Titre -->
+        <div class="text-center mb-5">
+            <h1 class="fw-bold">Notre menu</h1>
+
+            <p class="text-muted">
+                Découvrez nos délicieuses brochettes,
+                grillades et spécialités.
+            </p>
+        </div>
+
+        <!-- Liste des produits -->
+        <div class="row g-4">
+
+            {% for produit in produits %}
+
+                <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+
+                    <div class="card produit-card h-100 shadow-sm border-0">
+
+                        <!-- Image -->
+                        {% if produit.image %}
+                            <img
+                                src="/images/produits/{{ produit.image }}"
+                                class="card-img-top produit-image"
+                                alt="{{ produit.nom }}"
+                            >
+                        {% else %}
+                            <div class="produit-image bg-light
+                                        d-flex align-items-center
+                                        justify-content-center">
+                                <span class="text-muted">
+                                    Aucune image
+                                </span>
+                            </div>
+                        {% endif %}
+
+                        <div class="card-body d-flex flex-column">
+
+                            <!-- Catégorie -->
+                            <span class="badge bg-secondary align-self-start mb-2">
+                                {{ produit.categorie }}
+                            </span>
+
+                            <!-- Nom -->
+                            <h5 class="card-title fw-bold">
+                                {{ produit.nom }}
+                            </h5>
+
+                            <!-- Description -->
+                            <p class="card-text text-muted">
+                                {{ produit.description }}
+                            </p>
+
+                            <div class="mt-auto">
+
+                                <!-- Prix -->
+                                <p class="prix mb-2">
+                                    {{ produit.prix|number_format(0, ',', ' ') }}
+                                    Ar
+                                </p>
+
+                                {% if produit.disponible == 1 %}
+
+                                    <span class="badge bg-success mb-3">
+                                        Disponible
+                                    </span>
+
+                                    <a
+                                        href="/commander/{{ produit.id }}"
+                                        class="btn btn-primaire w-100"
+                                    >
+                                        Commander
+                                    </a>
+
+                                {% else %}
+
+                                    <span class="badge bg-danger mb-3">
+                                        Épuisé
+                                    </span>
+
+                                    <button
+                                        class="btn btn-secondary w-100"
+                                        disabled
+                                    >
+                                        Indisponible
+                                    </button>
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+                    </div>
+
+                </div>
+
+            {% else %}
+
+                <div class="col-12">
+                    <div class="alert alert-info text-center">
+                        Aucun produit disponible pour le moment.
+                    </div>
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    <script src="/bootstrap/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>
