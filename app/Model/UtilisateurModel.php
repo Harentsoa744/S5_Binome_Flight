@@ -79,10 +79,6 @@ class UtilisateurModel
             return null;
         }
 
-        if ((int)$utilisateur['actif'] !== 1) {
-            return null;
-        }
-
         if (!password_verify(
             $motDePasse,
             $utilisateur['mot_de_passe']
@@ -101,7 +97,7 @@ class UtilisateurModel
      */
     public function trouverParId(int $id): ?array
     {
-        $sql = "SELECT id, nom, email, role, actif, date_creation
+        $sql = "SELECT id, nom, email, role, date_creation
                 FROM utilisateurs
                 WHERE id = :id
                 LIMIT 1";

@@ -14,7 +14,7 @@ form.addEventListener("submit", async function (e) {
 
     const nom = document.getElementById("nom").value.trim();
     const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+    const passworsqlited = document.getElementById("password").value;
     const confirmation = document.getElementById("confirmation").value;
 
     // Validation front-end

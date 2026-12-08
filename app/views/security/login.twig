@@ -1,43 +1,76 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
-    <link rel="stylesheet" href="css/theme.css">
-    <title>Document</title>
+    <link rel="stylesheet" href="/css/theme.css">
+    <script src="js/login.js" defer></script>
+
+    <title>Connexion</title>
 </head>
+
 <body style="height: 90vh;">
-        <h1 class="bg-primaire col-12 py-3 text-white ps-3 shadow">Login</h1>
-    <div class="container d-flex  justify-content-center align-item-center h-100">
-    <div class="login-section col-md-4 mx-auto my-auto border border-3 rounded-3 py-5 bg-light shadow" >
-        <div class="col-md-11 mx-auto my-auto px-2 py-2">
-            <div class="col-md-9 mx-auto my-auto">
-                <form action="login" method="post">
-                <label for="userid" class="col-md-12 fw-bold">votre email:</label>
-                <input type="text" name="iduser" id="iduser" value="user123">
-                <br>
-                <br>
-                <label for="password" class="col-md-12 fw-bold">ID de l' utilisateur:</label>
-                <input type="password" name="password" id="password" value="password123">
-                <br>
-                <div class="d-flex justify-content-bettween fs-6">
-                    <div class="col-md-8">
-                    <input type="checkbox" name="rememberme" id="rememberme"><label for="rememberme">se souvenir de moi</label>
+
+    <h1 class="bg-primaire col-12 py-3 text-white ps-3 shadow">
+        Connexion
+    </h1>
+
+    <div class="container d-flex justify-content-center h-100">
+
+        <div class="login-section col-md-4 mx-auto my-auto
+                    border border-3 rounded-3 py-5 bg-light shadow">
+
+            <div class="col-md-11 mx-auto px-2 py-2">
+
+                <form id="formLogin" action="/login" method="post">
+
+                    <div id="message" class="alert d-none"></div>
+
+                    <label for="email" class="col-md-12 fw-bold">
+                        Votre email :
+                    </label>
+
+                    <input type="email" name="email" id="email"
+                           class="form-control" required>
+
+                    <br>
+
+                    <label for="password" class="col-md-12 fw-bold">
+                        Mot de passe :
+                    </label>
+
+                    <input type="password" name="password" id="password"
+                           class="form-control" required>
+
+                    <br>
+
+                    <div class="d-flex justify-content-between fs-6">
+
+                        <div>
+                            <input type="checkbox" name="rememberme" id="rememberme">
+                            <label for="rememberme">Se souvenir de moi</label>
+                        </div>
+
+                        <a href="/inscription" class="link">
+                            S'inscrire
+                        </a>
+
                     </div>
-                    <div class="inscription">
-                        <a href="inscription" class="link">s' inscrire</a>
-                    </div>
-                </div>
-                <br>
-                <div class="bouton">
-                    <input type="submit" class="btn btn-primaire" value="Se connecter">
-                </div>
-            </form>
+
+                    <br>
+
+                    <button type="submit" id="btnLogin"
+                            class="btn btn-primaire w-100">
+                        Se connecter
+                    </button>
+
+                </form>
+
             </div>
         </div>
     </div>
-    </div>
+
 </body>
 </html>

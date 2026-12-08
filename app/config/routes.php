@@ -17,12 +17,13 @@ use flight\net\Router;
 
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [SecurityController::class, 'login_page']);
+    $router->get('/home', [HomeController::class, 'index']);
     $router->get('/login_form', [SecurityController::class, 'login_page']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
     $router->post('/logout', [SecurityController::class, 'logout']);
-
+    
 
     // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
     if (DatabaseFactory::isEnabled($config)) {

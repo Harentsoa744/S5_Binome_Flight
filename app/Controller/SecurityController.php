@@ -61,7 +61,7 @@ private function renderInscription(string $error = '', string $nom = '', string 
     /**
      * Inscription
      */
-    public function inscription(): void
+public function inscription(): void
 {
     $nom = trim($_POST['nom'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
@@ -71,19 +71,18 @@ private function renderInscription(string $error = '', string $nom = '', string 
 
     // Vérification CSRF
     $sessionToken = $_SESSION[self::CSRF_SESSION_KEY] ?? '';
-$csrf = $_POST['csrf_token'] ?? '';
 
-if (
-    !is_string($sessionToken)
-    || !is_string($csrf)
-    || $sessionToken === ''
-    || !hash_equals($sessionToken, $csrf)
-) {
-    Flight::json([
-        'erreur' => 'Token CSRF invalide. Rechargez la page.'
-    ], 403);
-    return;
-}
+    if (
+        !is_string($sessionToken)
+        || !is_string($csrf)
+        || $sessionToken === ''
+        || !hash_equals($sessionToken, $csrf)
+    ) {
+        Flight::json([
+            'erreur' => 'Token CSRF invalide. Rechargez la page.'
+        ], 403);
+        return;
+    }
 
     // Vérification du nom
     if (strlen($nom) < 2) {
@@ -118,16 +117,44 @@ if (
     }
 
     try {
+        // Création du compte
         $this->utilisateurModel->inscrire(
             $nom,
             $email,
             $motDePasse
         );
 
+        // Récupération de l'utilisateur créé
+        $utilisateur = $this->utilisateurModel->trouverParEmail($email);
+
+        if (!$utilisateur) {
+            Flight::json([
+                'erreur' => 'Inscription effectuée, mais impossible de récupérer le compte.'
+            ], 500);
+            return;
+        }
+
+        // Démarrage de la session si nécessaire
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        // Renouvellement de l'identifiant de session
+        session_regenerate_id(true);
+
+        // Enregistrement de l'utilisateur connecté
+        $_SESSION['utilisateur'] = [
+            'id' => $utilisateur['id'],
+            'nom' => $utilisateur['nom'],
+            'email' => $utilisateur['email'],
+            'role' => $utilisateur['role']
+        ];
+
+        // Réponse JSON
         Flight::json([
             'success' => true,
             'message' => 'Inscription réussie !',
-            'redirect' => '/login'
+            'redirect' => '/home'
         ], 201);
 
     } catch (PDOException $e) {
@@ -149,46 +176,55 @@ if (
      * Connexion
      */
     public function login(): void
-    {
-        $email = strtolower(trim($_POST['email'] ?? ''));
-        $motDePasse = $_POST['mot_de_passe'] ?? '';
+{
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    $motDePasse = $_POST['password'] ?? '';
 
-        if ($email === '' || $motDePasse === '') {
-            Flight::json([
-                'success' => false,
-                'message' => 'Veuillez remplir tous les champs.'
-            ], 400);
-            return;
-        }
-
-        $utilisateur = $this->utilisateurModel->authentifier(
-            $email,
-            $motDePasse
-        );
-
-        if (!$utilisateur) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Email ou mot de passe incorrect.'
-            ], 401);
-            return;
-        }
-
-        session_regenerate_id(true);
-
-        $_SESSION['utilisateur'] = [
-            'id' => $utilisateur['id'],
-            'nom' => $utilisateur['nom'],
-            'email' => $utilisateur['email'],
-            'role' => $utilisateur['role']
-        ];
-
+    if ($email === '' || $motDePasse === '') {
         Flight::json([
-            'success' => true,
-            'message' => 'Connexion réussie.',
-            'redirect' => '/dashboard'
-        ]);
+            'erreur' => 'Veuillez remplir tous les champs.'
+        ], 400);
+        return;
     }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        Flight::json([
+            'erreur' => 'Adresse email invalide.'
+        ], 400);
+        return;
+    }
+
+    $utilisateur = $this->utilisateurModel->authentifier(
+        $email,
+        $motDePasse
+    );
+
+    if (!$utilisateur) {
+        Flight::json([
+            'erreur' => 'Email ou mot de passe incorrect, ou compte désactivé.'
+        ], 401);
+        return;
+    }
+
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+
+    session_regenerate_id(true);
+
+    $_SESSION['utilisateur'] = [
+        'id' => $utilisateur['id'],
+        'nom' => $utilisateur['nom'],
+        'email' => $utilisateur['email'],
+        'role' => $utilisateur['role']
+    ];
+
+    Flight::json([
+        'success' => true,
+        'message' => 'Connexion réussie !',
+        'redirect' => '/home'
+    ]);
+}
 
     /**
      * Déconnexion
