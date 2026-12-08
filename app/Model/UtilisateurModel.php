@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Models;
+namespace App\Model;
 
 use App\Utils\Config;
 use App\Utils\DatabaseFactory;

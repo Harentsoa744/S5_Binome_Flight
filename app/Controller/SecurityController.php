@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Models\UtilisateurModel;
+use App\Model\UtilisateurModel;
 use App\Utils\Config;
 use Flight;
 use PDOException;
@@ -22,12 +22,12 @@ class SecurityController
      */
     public function loginForm(): void
     {
-        Flight::render('login');
+        Flight::render('security/login');
     }
 
     public function login_page(): void
 {
-    Flight::render('login');
+    Flight::render('security/login');
 }
 
     /**
