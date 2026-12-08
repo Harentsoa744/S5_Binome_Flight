@@ -17,6 +17,7 @@ use flight\net\Router;
 
 $router->group('', function (Router $router) use ($config) {
     $router->get('/', [SecurityController::class, 'login_page']);
+    $router->get('/login_form', [SecurityController::class, 'login_page']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);

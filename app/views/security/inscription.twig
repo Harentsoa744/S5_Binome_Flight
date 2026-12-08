@@ -1,53 +1,98 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
-    <title>Document</title>
+    <link rel="stylesheet" href="/css/theme.css">
+    <script src="/js/inscription.js" defer></script>
+
+    <title>Inscription</title>
 </head>
+
 <body style="height: 90vh;">
-        <h1 class="bg-primary col-12 py-3 text-white ps-3 shadow">Inscription</h1>
-    <div class="container d-flex  justify-content-center align-item-center h-100">
-    <div class="login-section col-md-4 mx-auto my-auto border border-3 rounded-3 py-5 bg-light shadow" >
-        <div class="col-md-11 mx-auto my-auto px-2 py-2">
-            <div class="col-md-9 mx-auto my-auto">
-                <form action="inscription" method="post">
-                <label for="username" class="col-md-12 fw-bold">Nom d' utilisateur:</label>
-                <input type="text" name="username" id="username">
-                <br>
-                <br>
 
-                <label for="userid" class="col-md-12 fw-bold">email:</label>
-                <input type="text" name="email" id="iduser" value="@gmail.com">
-                <br>
-                <br>
-                <label for="password" class="col-md-12 fw-bold">mot de passe:</label>
-                <input type="password" name="password" id="password" value="password123">
-                <br>
-                <br>
+    <h1 class="bg-primaire col-12 py-3 text-white ps-3 shadow">
+        Inscription
+    </h1>
+    <div class="container d-flex justify-content-center h-100">
+        <div class="login-section col-md-4 mx-auto my-auto
+                    border border-3 rounded-3 py-5 bg-light shadow">
+            <div class="col-md-11 mx-auto px-2 py-2">
+                <form id="formInscription" action="/inscription" method="post">
 
-                <label for="password" class="col-md-12 fw-bold">confirmation:</label>
-                <input type="password" name="password" id="password" value="password123">
-                <br>
-                <br>
-                <div class="d-flex justify-content-bettween fs-6">
-                    <div class="col-md-8">
-                    <input type="checkbox" name="rememberme" id="rememberme"><label for="rememberme">se souvenir de moi</label>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    <!-- Zone erreur / succès -->
+                    <div id="message" class="alert d-none"></div>
+
+                    <label for="nom" class="col-md-12 fw-bold">
+                        Nom d'utilisateur :
+                    </label>
+
+                    <input type="text" name="nom" id="nom"
+                           class="form-control" required>
+
+                    <br>
+
+                    <label for="email" class="col-md-12 fw-bold">
+                        Email :
+                    </label>
+
+                    <input type="email" name="email" id="email"
+                           class="form-control" required>
+
+                    <br>
+
+                    <label for="password" class="col-md-12 fw-bold">
+                        Mot de passe :
+                    </label>
+
+                    <input type="password" name="password" id="password"
+                           class="form-control" required>
+
+                    <br>
+
+                    <label for="confirmation" class="col-md-12 fw-bold">
+                        Confirmation :
+                    </label>
+
+                    <input type="password" name="confirmation" id="confirmation"
+                           class="form-control" required>
+
+                    <br>
+
+                    <div class="d-flex justify-content-between fs-6">
+
+                        <div>
+                            <input type="checkbox" name="rememberme" id="rememberme">
+                            <label for="rememberme">Se souvenir de moi</label>
+                        </div>
+
+                        <a href="/login_form" class="link">
+                            Se connecter
+                        </a>
+
                     </div>
-                    <div class="inscription">
-                        <a href="login" class="link">S' inscrire</a>
+
+                    <br>
+
+                    <div class="bouton d-flex">
+
+                        <button type="submit" id="btnInscription"
+                                class="btn btn-primaire w-100">
+                            S'inscrire
+                        </button>
+
                     </div>
-                </div>
-                <br>
-                <div class="bouton d-flex">
-                    <input type="submit" class="btn btn-primary" value="S' inscrire">
-                </div>
-            </form>
+
+                </form>
+
             </div>
         </div>
     </div>
-    </div>
+
 </body>
 </html>
+```

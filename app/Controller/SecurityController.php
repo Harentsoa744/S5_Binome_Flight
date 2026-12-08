@@ -47,11 +47,11 @@ private function renderInscription(string $error = '', string $nom = '', string 
 
     private function csrfToken(): string
 {
-    if (
-        !isset($_SESSION[self::CSRF_SESSION_KEY])
-        || !is_string($_SESSION[self::CSRF_SESSION_KEY])
-        || $_SESSION[self::CSRF_SESSION_KEY] === ''
-    ) {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+
+    if (empty($_SESSION[self::CSRF_SESSION_KEY])) {
         $_SESSION[self::CSRF_SESSION_KEY] = bin2hex(random_bytes(32));
     }
 
@@ -62,62 +62,88 @@ private function renderInscription(string $error = '', string $nom = '', string 
      * Inscription
      */
     public function inscription(): void
-    {
-        $nom = trim($_POST['nom'] ?? '');
-        $email = strtolower(trim($_POST['email'] ?? ''));
-        $motDePasse = $_POST['mot_de_passe'] ?? '';
+{
+    $nom = trim($_POST['nom'] ?? '');
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    $motDePasse = $_POST['password'] ?? '';
+    $confirmation = $_POST['confirmation'] ?? '';
+    $csrf = $_POST['csrf_token'] ?? '';
 
-        if ($nom === '' || strlen($nom) < 2) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Nom invalide.'
-            ], 400);
-            return;
-        }
+    // Vérification CSRF
+    $sessionToken = $_SESSION[self::CSRF_SESSION_KEY] ?? '';
+$csrf = $_POST['csrf_token'] ?? '';
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Email invalide.'
-            ], 400);
-            return;
-        }
+if (
+    !is_string($sessionToken)
+    || !is_string($csrf)
+    || $sessionToken === ''
+    || !hash_equals($sessionToken, $csrf)
+) {
+    Flight::json([
+        'erreur' => 'Token CSRF invalide. Rechargez la page.'
+    ], 403);
+    return;
+}
 
-        if (strlen($motDePasse) < 8) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins 8 caractères.'
-            ], 400);
-            return;
-        }
-
-        try {
-            $this->utilisateurModel->inscrire(
-                $nom,
-                $email,
-                $motDePasse
-            );
-
-            Flight::json([
-                'success' => true,
-                'message' => 'Inscription réussie.'
-            ], 201);
-
-        } catch (PDOException $e) {
-            if (str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
-                Flight::json([
-                    'success' => false,
-                    'message' => 'Cet email est déjà utilisé.'
-                ], 409);
-                return;
-            }
-
-            Flight::json([
-                'success' => false,
-                'message' => 'Erreur lors de l’inscription.'
-            ], 500);
-        }
+    // Vérification du nom
+    if (strlen($nom) < 2) {
+        Flight::json([
+            'erreur' => 'Le nom doit contenir au moins 2 caractères.'
+        ], 400);
+        return;
     }
+
+    // Vérification email
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        Flight::json([
+            'erreur' => 'Adresse email invalide.'
+        ], 400);
+        return;
+    }
+
+    // Vérification mot de passe
+    if (strlen($motDePasse) < 8) {
+        Flight::json([
+            'erreur' => 'Le mot de passe doit contenir au moins 8 caractères.'
+        ], 400);
+        return;
+    }
+
+    // Vérification confirmation
+    if ($motDePasse !== $confirmation) {
+        Flight::json([
+            'erreur' => 'Les mots de passe ne correspondent pas.'
+        ], 400);
+        return;
+    }
+
+    try {
+        $this->utilisateurModel->inscrire(
+            $nom,
+            $email,
+            $motDePasse
+        );
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Inscription réussie !',
+            'redirect' => '/login'
+        ], 201);
+
+    } catch (PDOException $e) {
+
+        if (str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
+            Flight::json([
+                'erreur' => 'Cet email est déjà utilisé.'
+            ], 409);
+            return;
+        }
+
+        Flight::json([
+            'erreur' => 'Une erreur est survenue lors de l’inscription.'
+        ], 500);
+    }
+}
 
     /**
      * Connexion
