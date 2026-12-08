@@ -11,6 +11,8 @@ use PDOException;
 class SecurityController
 {
     private UtilisateurModel $utilisateurModel;
+    private const CSRF_SESSION_KEY = 'security.csrf_token';
+    private $session;
 
     public function __construct(Config $config)
     {
@@ -28,6 +30,32 @@ class SecurityController
     public function login_page(): void
 {
     Flight::render('security/login');
+}
+public function inscriptionForm(): void
+    {
+        $this->renderInscription();
+    }
+private function renderInscription(string $error = '', string $nom = '', string $email = ''): void
+    {
+        Flight::render('security/inscription', [
+            'csrf_token' => $this->csrfToken(),
+            'error' => $error,
+            'nom' => $nom,
+            'email' => $email,
+        ]);
+    }   
+
+    private function csrfToken(): string
+{
+    if (
+        !isset($_SESSION[self::CSRF_SESSION_KEY])
+        || !is_string($_SESSION[self::CSRF_SESSION_KEY])
+        || $_SESSION[self::CSRF_SESSION_KEY] === ''
+    ) {
+        $_SESSION[self::CSRF_SESSION_KEY] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION[self::CSRF_SESSION_KEY];
 }
 
     /**

@@ -1,0 +1,53 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
+    <title>Document</title>
+</head>
+<body style="height: 90vh;">
+        <h1 class="bg-primary col-12 py-3 text-white ps-3 shadow">Inscription</h1>
+    <div class="container d-flex  justify-content-center align-item-center h-100">
+    <div class="login-section col-md-4 mx-auto my-auto border border-3 rounded-3 py-5 bg-light shadow" >
+        <div class="col-md-11 mx-auto my-auto px-2 py-2">
+            <div class="col-md-9 mx-auto my-auto">
+                <form action="inscription" method="post">
+                <label for="username" class="col-md-12 fw-bold">Nom d' utilisateur:</label>
+                <input type="text" name="username" id="username">
+                <br>
+                <br>
+
+                <label for="userid" class="col-md-12 fw-bold">email:</label>
+                <input type="text" name="email" id="iduser" value="@gmail.com">
+                <br>
+                <br>
+                <label for="password" class="col-md-12 fw-bold">mot de passe:</label>
+                <input type="password" name="password" id="password" value="password123">
+                <br>
+                <br>
+
+                <label for="password" class="col-md-12 fw-bold">confirmation:</label>
+                <input type="password" name="password" id="password" value="password123">
+                <br>
+                <br>
+                <div class="d-flex justify-content-bettween fs-6">
+                    <div class="col-md-8">
+                    <input type="checkbox" name="rememberme" id="rememberme"><label for="rememberme">se souvenir de moi</label>
+                    </div>
+                    <div class="inscription">
+                        <a href="login" class="link">S' inscrire</a>
+                    </div>
+                </div>
+                <br>
+                <div class="bouton d-flex">
+                    <input type="submit" class="btn btn-primary" value="S' inscrire">
+                </div>
+            </form>
+            </div>
+        </div>
+    </div>
+    </div>
+</body>
+</html>
