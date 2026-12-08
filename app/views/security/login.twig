@@ -6,7 +6,6 @@
 
     <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="/css/theme.css">
-    <script src="js/login.js" defer></script>
 
     <title>Connexion</title>
 </head>
@@ -26,13 +25,20 @@
 
                 <form id="formLogin" action="/login" method="post">
 
-                    <div id="message" class="alert d-none"></div>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    {% if flash %}
+                        <div class="alert alert-{{ flash.type }}" role="alert" aria-live="polite">
+                            {{ flash.message }}
+                        </div>
+                    {% endif %}
 
                     <label for="email" class="col-md-12 fw-bold">
                         Votre email :
                     </label>
 
                     <input type="email" name="email" id="email"
+                           value="{{ email }}"
                            class="form-control" required>
 
                     <br>

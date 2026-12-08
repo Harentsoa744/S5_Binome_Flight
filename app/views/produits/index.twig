@@ -40,13 +40,15 @@
         <h2 class="mb-0">Tia Tsaky</h2>
 
         <div>
-            <a href="/home" class="btn btn-light me-2">
-                Accueil
-            </a>
-
-            <a href="/logout" class="btn btn-outline-light">
-                Déconnexion
-            </a>
+            {% if utilisateur %}
+                <a href="/home" class="btn btn-light me-2">Accueil</a>
+                <form action="/logout" method="post" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-outline-light">Déconnexion</button>
+                </form>
+            {% else %}
+                <a href="/login" class="btn btn-light">Se connecter</a>
+            {% endif %}
         </div>
     </nav>
 

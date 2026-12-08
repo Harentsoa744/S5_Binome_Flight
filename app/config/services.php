@@ -30,6 +30,20 @@ if (!isset($app) || !($app instanceof Engine) || !($config instanceof Config)) {
     return;
 }
 
+// Register Flight's session handler before other services can access it.
+$sessionOptions = [
+    'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
+    'auto_commit' => true,
+];
+$savePath = $config->get('session.save_path');
+if ($savePath !== null && $savePath !== '') {
+    $sessionOptions['save_path'] = (string) $savePath;
+}
+if (PHP_SAPI === 'cli') {
+    $sessionOptions['start_session'] = false;
+}
+$session = new Session($sessionOptions);
+
 // ---------------------------------------------------------------------------
 // Tracy
 // ---------------------------------------------------------------------------
@@ -91,23 +105,6 @@ $app->map('render', function (string $template, array $data = []) use ($app, $tw
     }
     $app->response()->write($twig->render($template, $data));
 });
-
-// ---------------------------------------------------------------------------
-// Session (flightphp/session)
-// ---------------------------------------------------------------------------
-$sessionOptions = [
-    'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
-    'auto_commit' => true,
-];
-$savePath = $config->get('session.save_path');
-if ($savePath !== null && $savePath !== '') {
-    $sessionOptions['save_path'] = (string) $savePath;
-}
-// Defer session start on CLI
-if (PHP_SAPI === 'cli') {
-    $sessionOptions['start_session'] = false;
-}
-$session = new Session($sessionOptions);
 
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)

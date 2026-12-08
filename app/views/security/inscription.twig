@@ -6,7 +6,6 @@
 
     <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="/css/theme.css">
-    <script src="/js/inscription.js" defer></script>
 
     <title>Inscription</title>
 </head>
@@ -24,14 +23,17 @@
 
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-                    <!-- Zone erreur / succès -->
-                    <div id="message" class="alert d-none"></div>
+                    {% if flash %}
+                        <div class="alert alert-{{ flash.type }}" role="alert" aria-live="polite">
+                            {{ flash.message }}
+                        </div>
+                    {% endif %}
 
                     <label for="nom" class="col-md-12 fw-bold">
                         Nom d'utilisateur :
                     </label>
 
-                    <input type="text" name="nom" id="nom"
+                    <input type="text" name="nom" id="nom" value="{{ nom }}"
                            class="form-control" required>
 
                     <br>
@@ -40,7 +42,7 @@
                         Email :
                     </label>
 
-                    <input type="email" name="email" id="email"
+                    <input type="email" name="email" id="email" value="{{ email }}"
                            class="form-control" required>
 
                     <br>
@@ -70,7 +72,7 @@
                             <label for="rememberme">Se souvenir de moi</label>
                         </div>
 
-                        <a href="/login_form" class="link">
+                        <a href="/login" class="link">
                             Se connecter
                         </a>
 

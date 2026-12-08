@@ -6,267 +6,271 @@ namespace App\Controller;
 
 use App\Model\UtilisateurModel;
 use App\Utils\Config;
-use Flight;
+use flight\Engine;
+use flight\Session;
 use PDOException;
+
 class SecurityController
 {
+    private Engine $app;
+    private Session $session;
     private UtilisateurModel $utilisateurModel;
-    private const CSRF_SESSION_KEY = 'security.csrf_token';
 
-    public function __construct(Config $config)
+    private const CSRF_SESSION_KEY = 'security.csrf_token';
+    private const FLASH_SESSION_KEY = 'security.flash';
+
+    public function __construct(Engine $app, Config $config, Session $session)
     {
+        $this->app = $app;
+        $this->session = $session;
         $this->utilisateurModel = new UtilisateurModel($config);
     }
 
-    /**
-     * Formulaire de connexion
-     */
     public function loginForm(): void
     {
-        Flight::render('security/login');
-    }
+        if ($this->estConnecte()) {
+            $this->app->redirect('/produits');
+            return;
+        }
 
-    public function login_page(): void
-{
-    Flight::render('security/login');
-}
-public function inscriptionForm(): void
-    {
-        $this->renderInscription();
-    }
-private function renderInscription(string $error = '', string $nom = '', string $email = ''): void
-    {
-        Flight::render('security/inscription', [
+        $flash = $this->consumeFlash();
+        $this->app->render('security/login', [
             'csrf_token' => $this->csrfToken(),
-            'error' => $error,
-            'nom' => $nom,
-            'email' => $email,
+            'flash' => $flash,
+            'email' => $flash['email'] ?? '',
         ]);
-    }   
-
-    private function csrfToken(): string
-{
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
     }
 
-    if (empty($_SESSION[self::CSRF_SESSION_KEY])) {
-        $_SESSION[self::CSRF_SESSION_KEY] = bin2hex(random_bytes(32));
-    }
-
-    return $_SESSION[self::CSRF_SESSION_KEY];
-}
-
-    /**
-     * Inscription
-     */
-public function inscription(): void
-{
-    $nom = trim($_POST['nom'] ?? '');
-    $email = strtolower(trim($_POST['email'] ?? ''));
-    $motDePasse = $_POST['password'] ?? '';
-    $confirmation = $_POST['confirmation'] ?? '';
-    $csrf = $_POST['csrf_token'] ?? '';
-
-    // Vérification CSRF
-    $sessionToken = $_SESSION[self::CSRF_SESSION_KEY] ?? '';
-
-    if (
-        !is_string($sessionToken)
-        || !is_string($csrf)
-        || $sessionToken === ''
-        || !hash_equals($sessionToken, $csrf)
-    ) {
-        Flight::json([
-            'erreur' => 'Token CSRF invalide. Rechargez la page.'
-        ], 403);
-        return;
-    }
-
-    // Vérification du nom
-    if (strlen($nom) < 2) {
-        Flight::json([
-            'erreur' => 'Le nom doit contenir au moins 2 caractères.'
-        ], 400);
-        return;
-    }
-
-    // Vérification email
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        Flight::json([
-            'erreur' => 'Adresse email invalide.'
-        ], 400);
-        return;
-    }
-
-    // Vérification mot de passe
-    if (strlen($motDePasse) < 8) {
-        Flight::json([
-            'erreur' => 'Le mot de passe doit contenir au moins 8 caractères.'
-        ], 400);
-        return;
-    }
-
-    // Vérification confirmation
-    if ($motDePasse !== $confirmation) {
-        Flight::json([
-            'erreur' => 'Les mots de passe ne correspondent pas.'
-        ], 400);
-        return;
-    }
-
-    try {
-        // Création du compte
-        $this->utilisateurModel->inscrire(
-            $nom,
-            $email,
-            $motDePasse
-        );
-
-        // Récupération de l'utilisateur créé
-        $utilisateur = $this->utilisateurModel->trouverParEmail($email);
-
-        if (!$utilisateur) {
-            Flight::json([
-                'erreur' => 'Inscription effectuée, mais impossible de récupérer le compte.'
-            ], 500);
+    public function inscriptionForm(): void
+    {
+        if ($this->estConnecte()) {
+            $this->app->redirect('/produits');
             return;
         }
 
-        // Démarrage de la session si nécessaire
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        $flash = $this->consumeFlash();
+        $this->app->render('security/inscription', [
+            'csrf_token' => $this->csrfToken(),
+            'flash' => $flash,
+            'nom' => $flash['nom'] ?? '',
+            'email' => $flash['email'] ?? '',
+        ]);
+    }
 
-        // Renouvellement de l'identifiant de session
-        session_regenerate_id(true);
+    public function inscription(): void
+    {
+        $nom = trim($this->postString('nom'));
+        $email = strtolower(trim($this->postString('email')));
+        $motDePasse = $this->postString('password');
+        $confirmation = $this->postString('confirmation');
 
-        // Enregistrement de l'utilisateur connecté
-        $_SESSION['utilisateur'] = [
-            'id' => $utilisateur['id'],
-            'nom' => $utilisateur['nom'],
-            'email' => $utilisateur['email'],
-            'role' => $utilisateur['role']
-        ];
-
-        // Réponse JSON
-        Flight::json([
-            'success' => true,
-            'message' => 'Inscription réussie !',
-            'redirect' => '/home'
-        ], 201);
-
-    } catch (PDOException $e) {
-
-        if (str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
-            Flight::json([
-                'erreur' => 'Cet email est déjà utilisé.'
-            ], 409);
+        if (!$this->hasValidCsrfToken()) {
+            $this->flashAndRedirect('/inscription', 'Jeton de sécurité invalide. Rechargez la page.');
             return;
         }
 
-        Flight::json([
-            'erreur' => 'Une erreur est survenue lors de l’inscription.'
-        ], 500);
-    }
-}
+        if (strlen($nom) < 2) {
+            $this->flashAndRedirect('/inscription', 'Le nom doit contenir au moins 2 caractères.', 'danger', $nom, $email);
+            return;
+        }
 
-    /**
-     * Connexion
-     */
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->flashAndRedirect('/inscription', 'Adresse email invalide.', 'danger', $nom, $email);
+            return;
+        }
+
+        if (strlen($motDePasse) < 8) {
+            $this->flashAndRedirect('/inscription', 'Le mot de passe doit contenir au moins 8 caractères.', 'danger', $nom, $email);
+            return;
+        }
+
+        if ($motDePasse !== $confirmation) {
+            $this->flashAndRedirect('/inscription', 'Les mots de passe ne correspondent pas.', 'danger', $nom, $email);
+            return;
+        }
+
+        try {
+            if (!$this->utilisateurModel->inscrire($nom, $email, $motDePasse)) {
+                $this->flashAndRedirect('/inscription', 'La création du compte a échoué.', 'danger', $nom, $email);
+                return;
+            }
+
+            $utilisateur = $this->utilisateurModel->trouverParEmail($email);
+            if ($utilisateur === null) {
+                $this->flashAndRedirect('/inscription', 'Compte créé, mais impossible de récupérer ses informations.', 'danger', $nom, $email);
+                return;
+            }
+
+            $this->ouvrirSessionUtilisateur($utilisateur);
+            $this->app->redirect('/produits');
+        } catch (PDOException $exception) {
+            if (strpos($exception->getMessage(), 'UNIQUE constraint failed') !== false
+                || $exception->getCode() === '23000'
+            ) {
+                $this->flashAndRedirect('/inscription', 'Cette adresse email est déjà utilisée.', 'danger', $nom, $email);
+                return;
+            }
+
+            $this->flashAndRedirect('/inscription', 'Une erreur est survenue lors de la création du compte.', 'danger', $nom, $email);
+        }
+    }
+
     public function login(): void
-{
-    $email = strtolower(trim($_POST['email'] ?? ''));
-    $motDePasse = $_POST['password'] ?? '';
+    {
+        $email = strtolower(trim($this->postString('email')));
+        $motDePasse = $this->postString('password');
 
-    if ($email === '' || $motDePasse === '') {
-        Flight::json([
-            'erreur' => 'Veuillez remplir tous les champs.'
-        ], 400);
-        return;
+        if (!$this->hasValidCsrfToken()) {
+            $this->flashAndRedirect('/login', 'Jeton de sécurité invalide. Rechargez la page.');
+            return;
+        }
+
+        if ($email === '' || $motDePasse === '') {
+            $this->flashAndRedirect('/login', 'Veuillez remplir tous les champs.', 'danger', '', $email);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->flashAndRedirect('/login', 'Adresse email invalide.', 'danger', '', $email);
+            return;
+        }
+
+        try {
+            $utilisateur = $this->utilisateurModel->authentifier($email, $motDePasse);
+        } catch (PDOException) {
+            $this->flashAndRedirect('/login', 'Une erreur est survenue pendant la connexion.', 'danger', '', $email);
+            return;
+        }
+
+        if ($utilisateur === null) {
+            $this->flashAndRedirect('/login', 'Email ou mot de passe incorrect.', 'danger', '', $email);
+            return;
+        }
+
+        $this->ouvrirSessionUtilisateur($utilisateur);
+        $this->app->redirect('/produits');
     }
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        Flight::json([
-            'erreur' => 'Adresse email invalide.'
-        ], 400);
-        return;
-    }
-
-    $utilisateur = $this->utilisateurModel->authentifier(
-        $email,
-        $motDePasse
-    );
-
-    if (!$utilisateur) {
-        Flight::json([
-            'erreur' => 'Email ou mot de passe incorrect, ou compte désactivé.'
-        ], 401);
-        return;
-    }
-
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
-    }
-
-    session_regenerate_id(true);
-
-    $_SESSION['utilisateur'] = [
-        'id' => $utilisateur['id'],
-        'nom' => $utilisateur['nom'],
-        'email' => $utilisateur['email'],
-        'role' => $utilisateur['role']
-    ];
-
-    Flight::json([
-        'success' => true,
-        'message' => 'Connexion réussie !',
-        'redirect' => '/home'
-    ]);
-}
-
-    /**
-     * Déconnexion
-     */
     public function logout(): void
     {
-        $_SESSION = [];
-
-        if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-
-            setcookie(
-                (string) session_name(),
-                '',
-                time() - 42000,
-                $params['path'],
-                $params['domain'],
-                $params['secure'],
-                $params['httponly']
-            );
+        if (!$this->hasValidCsrfToken()) {
+            $destination = $this->estConnecte() ? '/produits' : '/login';
+            $this->flashAndRedirect($destination, 'Jeton de sécurité invalide. Rechargez la page.');
+            return;
         }
 
-        session_destroy();
-
-        Flight::redirect('/login');
+        $this->session->clear();
+        $this->session->regenerate(true);
+        $this->setFlash('Vous êtes déconnecté.', 'success');
+        $this->app->redirect('/login');
     }
 
-    /**
-     * Vérifier la connexion
-     */
-    public function estConnecte(): bool
-    {
-        return isset($_SESSION['utilisateur']);
-    }
-
-    /**
-     * Récupérer l'utilisateur connecté
-     */
     /**
      * @return array{id:int,nom:string,email:string,role:string}|null
      */
     public function utilisateurConnecte(): ?array
     {
-        return $_SESSION['utilisateur'] ?? null;
+        $utilisateur = $this->session->get('utilisateur');
+        if (!is_array($utilisateur)
+            || !isset($utilisateur['id'], $utilisateur['nom'], $utilisateur['email'], $utilisateur['role'])
+        ) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $utilisateur['id'],
+            'nom' => (string) $utilisateur['nom'],
+            'email' => (string) $utilisateur['email'],
+            'role' => (string) $utilisateur['role'],
+        ];
+    }
+
+    public function estConnecte(): bool
+    {
+        return $this->utilisateurConnecte() !== null;
+    }
+
+    private function csrfToken(): string
+    {
+        $token = $this->session->get(self::CSRF_SESSION_KEY);
+        if (!is_string($token) || $token === '') {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set(self::CSRF_SESSION_KEY, $token);
+        }
+
+        return $token;
+    }
+
+    private function hasValidCsrfToken(): bool
+    {
+        $submittedToken = $this->postString('csrf_token');
+        $sessionToken = $this->session->get(self::CSRF_SESSION_KEY);
+
+        return is_string($sessionToken)
+            && $sessionToken !== ''
+            && $submittedToken !== ''
+            && hash_equals($sessionToken, $submittedToken);
+    }
+
+    private function postString(string $key): string
+    {
+        $value = $this->app->request()->data->getData()[$key] ?? null;
+
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * @param array{id:int,nom:string,email:string,role:string,date_creation:string} $utilisateur
+     */
+    private function ouvrirSessionUtilisateur(array $utilisateur): void
+    {
+        $this->session->regenerate(true);
+        $this->session->set('utilisateur', [
+            'id' => $utilisateur['id'],
+            'nom' => $utilisateur['nom'],
+            'email' => $utilisateur['email'],
+            'role' => $utilisateur['role'],
+        ]);
+    }
+
+    private function flashAndRedirect(
+        string $path,
+        string $message,
+        string $type = 'danger',
+        string $nom = '',
+        string $email = ''
+    ): void {
+        $this->setFlash($message, $type, $nom, $email);
+        $this->app->redirect($path);
+    }
+
+    private function setFlash(string $message, string $type, string $nom = '', string $email = ''): void
+    {
+        $this->session->set(self::FLASH_SESSION_KEY, [
+            'message' => $message,
+            'type' => $type,
+            'nom' => $nom,
+            'email' => $email,
+        ]);
+    }
+
+    /**
+     * @return array{message:string,type:string,nom:string,email:string}|null
+     */
+    private function consumeFlash(): ?array
+    {
+        $flash = $this->session->get(self::FLASH_SESSION_KEY);
+        $this->session->delete(self::FLASH_SESSION_KEY);
+
+        if (!is_array($flash) || !isset($flash['message']) || !is_string($flash['message'])) {
+            return null;
+        }
+
+        return [
+            'message' => $flash['message'],
+            'type' => isset($flash['type']) && $flash['type'] === 'success' ? 'success' : 'danger',
+            'nom' => isset($flash['nom']) && is_string($flash['nom']) ? $flash['nom'] : '',
+            'email' => isset($flash['email']) && is_string($flash['email']) ? $flash['email'] : '',
+        ];
     }
 }

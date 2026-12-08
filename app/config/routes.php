@@ -5,6 +5,7 @@
  *
  * @var \flight\net\Router $router
  * @var \flight\Engine $app
+ * @var \flight\Session $session
  * @var \App\Utils\Config $config
  */
 
@@ -14,17 +15,42 @@ use App\Controller\SecurityController;
 use App\Controller\ProduitController;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Utils\DatabaseFactory;
+use flight\Engine;
+use flight\Session;
 use flight\net\Router;
 
-$router->group('', function (Router $router) use ($config) {
-    $router->get('/', [SecurityController::class, 'login_page']);
+$router->group('', function (Router $router) use ($config, $app, $session) {
+    $router->get('/', [SecurityController::class, 'loginForm']);
+    $router->get('/login', [SecurityController::class, 'loginForm']);
     $router->get('/home', [HomeController::class, 'index']);
     $router->get('/produits', [ProduitController::class, 'index']);
-    $router->get('/login_form', [SecurityController::class, 'login_page']);
+    $router->get('/login_form', [SecurityController::class, 'loginForm']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
     $router->post('/logout', [SecurityController::class, 'logout']);
+    $router->get('/admin', function () use ($app, $session) {
+        $utilisateur = verifierAcces($app, $session, ['admin']);
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $app->render('admin/index', [
+            'utilisateur' => $utilisateur,
+            'csrf_token' => (string) $session->get('security.csrf_token', ''),
+        ]);
+    });
+    $router->get('/gestion', function () use ($app, $session) {
+        $utilisateur = verifierAcces($app, $session, ['admin', 'gestionnaire']);
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $app->render('gestion/dashboard', [
+            'utilisateur' => $utilisateur,
+            'csrf_token' => (string) $session->get('security.csrf_token', ''),
+        ]);
+    });
     
 
     // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
@@ -38,3 +64,25 @@ $router->group('', function (Router $router) use ($config) {
         });
     }
 }, [SecurityHeadersMiddleware::class]);
+
+/**
+ * @param list<string> $roles
+ * @return array<string, mixed>|null
+ */
+function verifierAcces(Engine $app, Session $session, array $roles = []): ?array
+{
+    $utilisateur = $session->get('utilisateur');
+
+    if (!is_array($utilisateur)) {
+        $app->redirect('/login');
+        return null;
+    }
+
+    $role = $utilisateur['role'] ?? null;
+    if ($roles !== [] && (!is_string($role) || !in_array($role, $roles, true))) {
+        $app->halt(403, 'Accès interdit');
+        return null;
+    }
+
+    return $utilisateur;
+}
