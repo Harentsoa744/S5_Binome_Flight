@@ -17,7 +17,9 @@
                         {% if produit.categorie %}
                             <span class="badge text-bg-secondary align-self-start mb-2">{{ produit.categorie }}</span>
                         {% endif %}
-                        <h2 class="h5 card-title">{{ produit.nom }}</h2>
+                        <h2 class="h5 card-title">
+                            <a class="text-dark" href="{{ base_url }}produits/{{ produit.id }}">{{ produit.nom }}</a>
+                        </h2>
                         {% if produit.description %}
                             <p class="card-text text-muted">{{ produit.description }}</p>
                         {% endif %}
@@ -32,6 +34,8 @@
                                 <a href="{{ base_url }}produits/{{ produit.id }}/modifier"
                                    class="btn btn-outline-dark btn-sm w-100 mt-3">Modifier</a>
                             {% endif %}
+                            <a href="{{ base_url }}produits/{{ produit.id }}"
+                               class="btn btn-primaire btn-sm w-100 mt-2">Voir les détails</a>
                         </div>
                     </div>
                 </article>

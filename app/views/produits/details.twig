@@ -1,0 +1,48 @@
+{% extends 'layout.twig' %}
+
+{% block title %}{{ produit.nom }} — Tia Tsaky{% endblock %}
+
+{% block body %}
+<article class="card shadow-sm">
+    <div class="row g-0">
+        <div class="col-lg-6">
+            {% if produit.image %}
+                <img src="{{ base_url }}images/{{ produit.image }}" alt="{{ produit.nom }}"
+                     class="produit-detail-image">
+            {% else %}
+                <div class="produit-detail-image image-placeholder">
+                    <span>Aucune image</span>
+                </div>
+            {% endif %}
+        </div>
+        <div class="col-lg-6">
+            <div class="card-body p-4 p-lg-5">
+                {% if produit.categorie %}
+                    <span class="badge text-bg-secondary mb-3">{{ produit.categorie }}</span>
+                {% endif %}
+                <h1 class="mb-3">{{ produit.nom }}</h1>
+                <p class="prix fs-3">{{ produit.prix|number_format(0, ',', ' ') }} Ar</p>
+                {% if produit.disponible == 1 %}
+                    <span class="badge text-bg-success mb-3">Disponible</span>
+                {% else %}
+                    <span class="badge text-bg-danger mb-3">Indisponible</span>
+                {% endif %}
+                {% if produit.description %}
+                    <h2 class="h5 mt-3">Description</h2>
+                    <p class="text-muted">{{ produit.description }}</p>
+                {% else %}
+                    <p class="text-muted mt-3">Aucune description pour le moment.</p>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a href="{{ base_url }}produits" class="btn btn-outline-secondary">Retour aux produits</a>
+                    {% if utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
+                        <a href="{{ base_url }}produits/{{ produit.id }}/modifier" class="btn btn-primaire">
+                            Modifier le produit
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</article>
+{% endblock %}

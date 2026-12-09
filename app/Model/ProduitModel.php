@@ -80,6 +80,25 @@ class ProduitModel
         return $produit ?: null;
     }
 
+    /**
+     * @return array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie:string|null}|null
+     */
+    public function trouverDetailParId(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
+                    c.nom AS categorie
+             FROM produits p
+             LEFT JOIN categories c ON c.id = p.categorie_id
+             WHERE p.id = :id
+             LIMIT 1'
+        );
+        $stmt->execute([':id' => $id]);
+        $produit = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $produit ?: null;
+    }
+
     public function categorieExiste(int $id): bool
     {
         $stmt = $this->db->prepare('SELECT 1 FROM categories WHERE id = :id LIMIT 1');

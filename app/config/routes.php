@@ -29,6 +29,7 @@ $router->group('', function (Router $router) use ($config, $app, $session) {
     $router->post('/produits/ajouter', [ProduitController::class, 'ajouter']);
     $router->get('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'modifierForm']);
     $router->post('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'modifier']);
+    $router->get('/produits/@id:[0-9]+', [ProduitController::class, 'details']);
     $router->get('/login_form', [SecurityController::class, 'loginForm']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);

@@ -47,6 +47,24 @@ class ProduitController
         ]);
     }
 
+    /**
+     * @param string|int $id
+     */
+    public function details($id): void
+    {
+        $produit = $this->produitModel->trouverDetailParId((int) $id);
+        if ($produit === null) {
+            $this->app->halt(404, 'Produit introuvable');
+            return;
+        }
+
+        $this->app->render('produits/details', [
+            'produit' => $produit,
+            'utilisateur' => $this->session->get('utilisateur'),
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
     public function ajouterForm(): void
     {
         $utilisateur = $this->autoriserGestion();

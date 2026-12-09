@@ -1,6 +1,7 @@
 ##Commande à lancer pour lacer l' application
 .**composer install**
 .`sqlite3 database/flight.sqlite < scripts/create_tables.sql`
+.`php scripts/seed_users.php`
 .`sqlite3 database/flight.sqlite < scripts/seed.sql`
 
 ### Comptes de démonstration
@@ -21,8 +22,9 @@ Ces comptes sont réservés au développement local :
 
 ### Catalogue et accès par rôle
 
-Après la création des tables, appliquez les migrations avec `php runway migrate`.
-La migration ajoute la colonne d’image aux produits. La liste est paginée en AJAX;
+Le schéma de `scripts/create_tables.sql` inclut la colonne d’image des produits.
+Pour une base existante créée avant cet ajout, appliquez la migration avec
+`php runway migrate` avant d’utiliser les pages produits. La liste est paginée en AJAX;
 les images téléversées doivent être au format JPEG, PNG ou WebP, faire 2 Mo maximum,
 et le dossier `public/images/produits` doit être accessible en écriture par PHP.
 

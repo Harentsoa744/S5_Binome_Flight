@@ -80,5 +80,10 @@ class ProduitModelTest extends TestCase
         self::assertNotNull($produitModifie);
         self::assertSame('produits/ravitoto-special.jpg', $produitModifie['image']);
         self::assertSame('Ravitoto spécial', $produitModifie['nom']);
+
+        $detail = $this->model->trouverDetailParId(1);
+        self::assertNotNull($detail);
+        self::assertSame('Plats', $detail['categorie']);
+        self::assertSame('produits/ravitoto-special.jpg', $detail['image']);
     }
 }
