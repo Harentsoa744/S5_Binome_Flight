@@ -7,6 +7,7 @@ namespace App\Model;
 use flight\database\SimplePdo;
 use PDO;
 use RuntimeException;
+use App\Utils\Periode;
 
 class CommandeModel
 {
@@ -164,13 +165,12 @@ class CommandeModel
             $conditions[] = 'o.status = :statut';
             $params[':statut'] = $statut;
         }
-        if ($debut !== null) {
-            $conditions[] = 'o.created_at >= :debut';
-            $params[':debut'] = $debut;
-        }
-        if ($fin !== null) {
-            $conditions[] = "o.created_at < date(:fin, '+1 day')";
-            $params[':fin'] = $fin;
+                // APRÈS
+        if ($debut !== null && $fin !== null) {
+            $b = Periode::bornes($debut, $fin);
+            $where[] = 'o.created_at >= :debut AND o.created_at < :fin';
+            $params[':debut'] = $b['debut'];
+            $params[':fin'] = $b['fin'];
         }
 
         $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
