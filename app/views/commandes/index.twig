@@ -4,14 +4,60 @@
 
 {% block body %}
 <h1 class="mb-4">{% if utilisateur.role == 'user' %}Mes commandes{% else %}Commandes des clients{% endif %}</h1>
+
+<form method="get" action="{{ base_url }}commandes" class="row g-2 align-items-end mb-4">
+    {% if utilisateur.role != 'user' %}
+        <div class="col-12 col-md-3">
+            <label for="commande-q" class="form-label">Recherche client</label>
+            <input type="search" id="commande-q" name="q" class="form-control"
+                   value="{{ filtres.q }}" aria-label="Rechercher un client">
+        </div>
+    {% endif %}
+    <div class="col-12 col-md-2">
+        <label for="commande-statut" class="form-label">Statut</label>
+        <select id="commande-statut" name="statut" class="form-select" aria-label="Filtrer par statut">
+            <option value="">Tous les statuts</option>
+            <option value="draft"{% if filtres.statut == 'draft' %} selected{% endif %}>Brouillon</option>
+            <option value="validated"{% if filtres.statut == 'validated' %} selected{% endif %}>Validée</option>
+            <option value="delivered"{% if filtres.statut == 'delivered' %} selected{% endif %}>Livrée</option>
+            <option value="cancelled"{% if filtres.statut == 'cancelled' %} selected{% endif %}>Annulée</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-2">
+        <label for="commande-debut" class="form-label">Du</label>
+        <input type="date" id="commande-debut" name="debut" class="form-control"
+               value="{{ filtres.debut }}" aria-label="Date de début">
+    </div>
+    <div class="col-12 col-md-2">
+        <label for="commande-fin" class="form-label">Au</label>
+        <input type="date" id="commande-fin" name="fin" class="form-control"
+               value="{{ filtres.fin }}" aria-label="Date de fin">
+    </div>
+    <div class="col-12 col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primaire">Filtrer</button>
+        <a href="{{ base_url }}commandes" class="btn btn-outline-secondary">Réinitialiser</a>
+    </div>
+</form>
+
 <div class="card shadow-sm">
     <div class="table-responsive">
         <table class="table table-striped align-middle mb-0">
             <thead>
+                {% set nouvelOrdre = filtres.ordre == 'asc' ? 'desc' : 'asc' %}
                 <tr>
-                    <th>N°</th>
-                    {% if utilisateur.role != 'user' %}<th>Client</th>{% endif %}
-                    <th>Date</th><th>Statut</th><th>Total</th><th></th>
+                    {% set triIdParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: 'id', ordre: (filtres.tri == 'id' ? nouvelOrdre : 'asc')} %}
+                    <th><a href="{{ base_url }}commandes?{{ triIdParams|url_encode }}">N°{% if filtres.tri == 'id' %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}</a></th>
+                    {% if utilisateur.role != 'user' %}
+                        {% set triClientParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: 'client', ordre: (filtres.tri == 'client' ? nouvelOrdre : 'asc')} %}
+                        <th><a href="{{ base_url }}commandes?{{ triClientParams|url_encode }}">Client{% if filtres.tri == 'client' %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}</a></th>
+                    {% endif %}
+                    {% set triDateParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: 'date', ordre: (filtres.tri == 'date' ? nouvelOrdre : 'asc')} %}
+                    {% set triStatutParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: 'statut', ordre: (filtres.tri == 'statut' ? nouvelOrdre : 'asc')} %}
+                    {% set triTotalParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: 'total', ordre: (filtres.tri == 'total' ? nouvelOrdre : 'asc')} %}
+                    <th><a href="{{ base_url }}commandes?{{ triDateParams|url_encode }}">Date{% if filtres.tri == 'date' %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}</a></th>
+                    <th><a href="{{ base_url }}commandes?{{ triStatutParams|url_encode }}">Statut{% if filtres.tri == 'statut' %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}</a></th>
+                    <th><a href="{{ base_url }}commandes?{{ triTotalParams|url_encode }}">Total{% if filtres.tri == 'total' %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}</a></th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -22,14 +68,22 @@
                             <td>{{ commande.customer_name }}<br><small>{{ commande.email }}</small></td>
                         {% endif %}
                         <td>{{ commande.created_at }}</td>
-                        <td>{{ commande.status }}</td>
+                        <td>{% if commande.status == 'draft' %}Brouillon{% elseif commande.status == 'validated' %}Validée{% elseif commande.status == 'delivered' %}Livrée{% elseif commande.status == 'cancelled' %}Annulée{% else %}{{ commande.status }}{% endif %}</td>
                         <td>{{ commande.total|number_format(0, ',', ' ') }} Ar</td>
                         <td><a class="btn btn-outline-primary btn-sm"
                                href="{{ base_url }}commandes/{{ commande.id }}">Détail</a></td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{% if utilisateur.role == 'user' %}6{% else %}7{% endif %}"
-                            class="text-center text-muted py-4">Aucune commande.</td></tr>
+                    {% set filtreActif = filtres.q or filtres.statut or filtres.debut or filtres.fin or filtres.tri != 'id' or filtres.ordre != 'desc' %}
+                    <tr><td colspan="{% if utilisateur.role == 'user' %}5{% else %}6{% endif %}"
+                            class="text-center text-muted py-4">
+                        {% if filtreActif %}
+                            Aucune commande ne correspond à ces filtres.
+                            <a href="{{ base_url }}commandes" class="d-block mt-1">Réinitialiser les filtres</a>
+                        {% else %}
+                            Aucune commande.
+                        {% endif %}
+                    </td></tr>
                 {% endfor %}
             </tbody>
         </table>

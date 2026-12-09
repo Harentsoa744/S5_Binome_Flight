@@ -47,3 +47,34 @@
 - Ancienne erreur PDO : `Passing null to parameter #1 ($dsn) of type string`.
 - Erreur Dice : `App\Controller\SimplePdo` n’existait pas, a cause d’un import ou d’un namespace manquant.
 - Erreur SQL : `no such column: p.image`.
+
+## Étape 3 — Tri, recherche et filtres
+
+### Explication proposée
+L'utilisateur choisit sa recherche ou ses filtres dans l'interface, puis ces valeurs
+passent dans l'URL afin d'être partagées et restaurées avec le bouton retour.
+Le contrôleur valide les paramètres, les transmet au modèle et les renvoie à Twig.
+Le modèle construit uniquement un WHERE avec des paramètres liés et un ordre issu d'une liste blanche.
+
+### Effectif testé
+
+### Temps mesuré
+
+### État
+PHPUnit : 23 tests, 110 assertions, tous verts. PHPStan niveau 8 : aucune erreur.
+
+### Fichiers modifiés
+- app/Model/ProduitModel.php
+- app/Controller/ProduitController.php
+- app/views/produits/index.twig
+- app/views/produits/_liste.twig
+- public/js/produits.js
+- app/Model/CommandeModel.php
+- app/Controller/CommandeController.php
+- app/views/commandes/index.twig
+- tests/Unit/ProduitModelTest.php
+- tests/Unit/CommandeModelTest.php
+- scripts/volumetrie.sql
+- scripts/volumetrie_nettoyage.sql
+- README.md
+- modification.md

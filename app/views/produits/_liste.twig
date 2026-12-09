@@ -1,5 +1,27 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <strong>{{ pagination.total }} résultat{% if pagination.total != 1 %}s{% endif %}</strong>
+    <span aria-hidden="true">·</span>
+    <span>Trier par :</span>
+    {% set colonnes = {'categorie': 'Catégorie', 'nom': 'Nom', 'prix': 'Prix'} %}
+    {% for col, libelle in colonnes %}
+        {% set nouvelOrdre = (filtres.tri == col and filtres.ordre == 'asc') ? 'desc' : 'asc' %}
+        {% set triParams = {q: filtres.q, categorie: filtres.categorie, tri: col, ordre: nouvelOrdre} %}
+        <a class="btn btn-sm {% if filtres.tri == col %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{{ base_url }}produits?{{ triParams|url_encode }}" data-tri="{{ col }}">
+            {{ libelle }}{% if filtres.tri == col %}{% if filtres.ordre == 'desc' %} ▼{% else %} ▲{% endif %}{% endif %}
+        </a>
+    {% endfor %}
+</div>
+
 {% if pagination.produits is empty %}
-    <div class="alert alert-info text-center">Aucun produit disponible pour le moment.</div>
+    {% if filtres.q or filtres.categorie is not null %}
+        <div class="alert alert-info text-center">
+            Aucun produit ne correspond à votre recherche.
+            <a href="{{ base_url }}produits" class="alert-link ms-1">Réinitialiser les filtres</a>
+        </div>
+    {% else %}
+        <div class="alert alert-info text-center">Aucun produit disponible pour le moment.</div>
+    {% endif %}
 {% else %}
     <div class="row g-4">
         {% for produit in pagination.produits %}
@@ -49,7 +71,8 @@
         <ul class="pagination justify-content-center">
             {% for page in 1..pagination.pages %}
                 <li class="page-item{% if page == pagination.page %} active{% endif %}">
-                    <a class="page-link" href="{{ base_url }}produits?page={{ page }}"
+                    {% set pageParams = {q: filtres.q, categorie: filtres.categorie, tri: filtres.tri, ordre: filtres.ordre, page: page} %}
+                    <a class="page-link" href="{{ base_url }}produits?{{ pageParams|url_encode }}"
                        data-page="{{ page }}" aria-current="{% if page == pagination.page %}page{% else %}false{% endif %}">
                         {{ page }}
                     </a>

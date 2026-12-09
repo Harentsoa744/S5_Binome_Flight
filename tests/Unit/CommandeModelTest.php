@@ -104,6 +104,33 @@ class CommandeModelTest extends TestCase
         self::assertEquals(2500, $afterDelete['commande']['total']);
     }
 
+    public function testRechercheFiltresIsolationEtTri(): void
+    {
+        $this->db->exec("INSERT INTO orders (id, customer_id, created_at, status, total) VALUES
+            (10, 1, '2026-12-01 10:00:00', 'validated', 9000),
+            (11, 1, '2026-12-02 12:00:00', 'delivered', 15000),
+            (12, 2, '2026-12-03 09:00:00', 'cancelled', 3000),
+            (13, 2, '2026-12-04 18:00:00', 'draft', 12000)");
+
+        $statut = $this->model->rechercher(null, '', 'validated', null, null, 'id', 'desc');
+        self::assertCount(1, $statut);
+        self::assertSame(10, (int) $statut[0]['id']);
+        $invalide = $this->model->rechercher(null, '', 'invalide', null, null, 'id', 'desc');
+        self::assertCount(4, $invalide);
+
+        $periode = $this->model->rechercher(null, '', null, '2026-12-02', '2026-12-03', 'id', 'desc');
+        self::assertSame([12, 11], array_map(static fn(array $row): int => (int) $row['id'], $periode));
+
+        $client = $this->model->rechercher(null, 'Client 2', null, null, null, 'id', 'desc');
+        self::assertCount(2, $client);
+
+        $isolement = $this->model->rechercher(1, 'Client 2', null, null, null, 'id', 'desc');
+        self::assertCount(0, $isolement);
+
+        $triTotal = $this->model->rechercher(null, '', null, null, null, 'total', 'desc');
+        self::assertSame(11, (int) $triTotal[0]['id']);
+    }
+
     public function testUnavailableProductsAreRejectedAndManagerStatusTransitionsAreRestricted(): void
     {
         try {

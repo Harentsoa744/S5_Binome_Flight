@@ -20,29 +20,68 @@ class ProduitModel
     /**
      * @return array{produits:list<array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie:string|null}>,total:int,page:int,pages:int}
      */
-    public function trouverPage(int $page, int $parPage = 8, bool $disponiblesSeulement = true): array
-    {
-        $condition = $disponiblesSeulement ? ' WHERE disponible = 1' : '';
-        $countStatement = $this->db->query('SELECT COUNT(*) FROM produits' . $condition);
-        if ($countStatement === false) {
-            throw new RuntimeException('Impossible de compter les produits.');
+    public function trouverPage(
+        int $page,
+        int $parPage = 8,
+        bool $disponiblesSeulement = true,
+        string $q = '',
+        ?int $categorieId = null,
+        string $tri = 'categorie',
+        string $ordre = 'asc'
+    ): array {
+        $parPage = max(1, $parPage);
+        $conditions = [];
+        $params = [];
+
+        if ($disponiblesSeulement) {
+            $conditions[] = 'p.disponible = 1';
         }
+        $q = trim($q);
+        if ($q !== '') {
+            $conditions[] = '(p.nom LIKE :q1 OR p.description LIKE :q2)';
+            $params[':q1'] = '%' . $q . '%';
+            $params[':q2'] = '%' . $q . '%';
+        }
+        if ($categorieId !== null) {
+            $conditions[] = 'p.categorie_id = :cat';
+            $params[':cat'] = $categorieId;
+        }
+
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $countSql = 'SELECT COUNT(*) FROM produits p LEFT JOIN categories c ON c.id = p.categorie_id' . $where;
+        $countStatement = $this->db->prepare($countSql);
+        foreach ($params as $name => $value) {
+            $countStatement->bindValue($name, $value, $name === ':cat' ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $countStatement->execute();
         $total = (int) $countStatement->fetchColumn();
         $pages = max(1, (int) ceil($total / $parPage));
         $page = min(max(1, $page), $pages);
         $offset = ($page - 1) * $parPage;
+
+        $tris = [
+            'categorie' => ['c.nom', 'p.nom'],
+            'nom' => ['p.nom'],
+            'prix' => ['p.prix', 'p.nom'],
+        ];
+        $colonnesTri = $tris[$tri] ?? $tris['categorie'];
+        $direction = strtolower($ordre) === 'desc' ? 'DESC' : 'ASC';
+        $orderBy = implode(' ' . $direction . ', ', $colonnesTri) . ' ' . $direction . ', p.id ASC';
 
         $sql = "
             SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
                 c.nom AS categorie
             FROM produits p
             LEFT JOIN categories c ON c.id = p.categorie_id
-            {$condition}
-            ORDER BY c.nom, p.nom
+            {$where}
+            ORDER BY {$orderBy}
             LIMIT :limit OFFSET :offset
         ";
 
         $stmt = $this->db->prepare($sql);
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value, $name === ':cat' ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
         $stmt->bindValue(':limit', $parPage, PDO::PARAM_INT);
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();

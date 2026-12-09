@@ -35,3 +35,27 @@ Les clients (rôle `user`) peuvent ajouter des produits disponibles au panier, c
 une commande et consulter ou modifier leurs brouillons depuis `/panier` et `/commandes`.
 Les gestionnaires et administrateurs peuvent consulter les commandes, les valider, les
 marquer comme livrées ou les annuler. Appliquez le nouveau schéma avec `php runway migrate`.
+
+## Test de volumétrie de l'étape 3
+
+Effectuez toujours ce test sur une copie de la base, sans modifier la base principale :
+
+```bash
+cp database/flight.sqlite database/flight-volumetrie.sqlite
+sqlite3 database/flight-volumetrie.sqlite < scripts/volumetrie.sql
+```
+
+Configurez temporairement `DB_SQLITE_PATH=database/flight-volumetrie.sqlite` pour lancer
+l'application avec cette copie, puis mesurez cinq réponses du catalogue filtré :
+
+```bash
+for i in 1 2 3 4 5; do curl -o /dev/null -s -w "%{time_total}s\n" "http://localhost:8000/produits?fragment=1&q=test&categorie=1&tri=prix&ordre=asc"; done
+```
+
+La médiane est la troisième valeur après classement des cinq valeurs du temps total,
+du plus faible au plus élevé. Nettoyez les données de test sur la copie avec
+`sqlite3 database/flight-volumetrie.sqlite < scripts/volumetrie_nettoyage.sql`.
+
+Le même protocole peut être repris avec 1 000 puis 50 000 lignes. `LIKE '%mot%'` ne
+peut pas exploiter un préfixe d'index et peut imposer une lecture complète de la table;
+la pagination à 8 produits limite cependant les données renvoyées à l'affichage.

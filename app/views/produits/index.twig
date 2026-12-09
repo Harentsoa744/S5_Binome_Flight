@@ -13,6 +13,29 @@
     {% endif %}
 </header>
 
+<form method="get" action="{{ base_url }}produits" id="form-filtres" class="row g-2 align-items-end mb-4">
+    <div class="col-12 col-md-5">
+        <label for="filtre-q" class="form-label">Recherche</label>
+        <div class="input-group">
+            <input type="search" name="q" id="filtre-q" class="form-control"
+                   value="{{ filtres.q }}" aria-label="Rechercher un produit">
+            <button type="submit" class="btn btn-primaire">Rechercher</button>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <label for="filtre-categorie" class="form-label">Catégorie</label>
+        <select name="categorie" id="filtre-categorie" class="form-select" aria-label="Filtrer par catégorie">
+            <option value="">Toutes les catégories</option>
+            {% for categorie in categories %}
+                <option value="{{ categorie.id }}"{% if filtres.categorie == categorie.id %} selected{% endif %}>{{ categorie.nom }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-12 col-md-3 d-grid">
+        <a href="{{ base_url }}produits" class="btn btn-outline-secondary">Réinitialiser</a>
+    </div>
+</form>
+
 <section id="produits-results" aria-live="polite">
     {% include 'produits/_liste.twig' %}
 </section>

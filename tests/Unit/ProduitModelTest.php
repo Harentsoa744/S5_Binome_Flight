@@ -93,6 +93,47 @@ class ProduitModelTest extends TestCase
         self::assertCount(1, $this->model->trouverTous());
     }
 
+    public function testSearchCategorySortAndTotals(): void
+    {
+        $this->db->exec("INSERT INTO categories (id, nom) VALUES (2, 'Boissons')");
+        $produits = [
+            ['Ravitoto', 'Plat traditionnel', 12000.0, 1],
+            ['Pizza', 'Fromage et tomate', 9000.0, 1],
+            ['Jus', 'Fruit frais', 3000.0, 2],
+            ['Thé', 'Boisson chaude', 2500.0, 2],
+        ];
+        $stmt = $this->db->prepare(
+            'INSERT INTO produits (nom, description, prix, categorie_id, disponible)
+             VALUES (:nom, :description, :prix, :categorie_id, 1)'
+        );
+        foreach ($produits as [$nom, $description, $prix, $categorie]) {
+            $stmt->execute([
+                ':nom' => $nom,
+                ':description' => $description,
+                ':prix' => $prix,
+                ':categorie_id' => $categorie,
+            ]);
+        }
+
+        $recherche = $this->model->trouverPage(1, 8, true, 'frais');
+        self::assertSame(1, $recherche['total']);
+        self::assertSame('Jus', $recherche['produits'][0]['nom']);
+
+        $categorie = $this->model->trouverPage(1, 2, true, '', 2);
+        self::assertSame(2, $categorie['total']);
+        self::assertSame(1, $categorie['pages']);
+
+        $prixAsc = $this->model->trouverPage(1, 8, true, '', null, 'prix', 'asc');
+        self::assertSame('Thé', $prixAsc['produits'][0]['nom']);
+        $prixDesc = $this->model->trouverPage(1, 8, true, '', null, 'prix', 'desc');
+        self::assertSame('Ravitoto', $prixDesc['produits'][0]['nom']);
+
+        $defaut = $this->model->trouverPage(1, 8, true, '', null, 'prix; DROP TABLE produits', 'asc');
+        self::assertSame(4, $defaut['total']);
+        self::assertCount(4, $this->model->trouverTous());
+        self::assertSame([], $this->model->trouverPage(1, 8, true, 'introuvable')['produits']);
+    }
+
     public function testCreateAndUpdatePersistProductImage(): void
     {
         $this->model->creer([

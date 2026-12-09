@@ -51,7 +51,7 @@
             return;
         }
 
-        const link = target.closest('a[data-page]');
+        const link = target.closest('a[data-page], a[data-tri]');
         if (!link) {
             return;
         }
@@ -60,7 +60,62 @@
         loadPage(link.href, true);
     });
 
-    window.addEventListener('popstate', () => {
-        loadPage(window.location.href, false);
-    });
+    const form = document.querySelector('#form-filtres');
+    let filtreTimer = null;
+
+    if (form instanceof HTMLFormElement) {
+        const appliquerFiltres = () => {
+            const url = new URL(window.location.href);
+            const data = new FormData(form);
+
+            ['q', 'categorie'].forEach((name) => {
+                const value = String(data.get(name) || '').trim();
+                if (value) {
+                    url.searchParams.set(name, value);
+                } else {
+                    url.searchParams.delete(name);
+                }
+            });
+            url.searchParams.delete('page');
+            loadPage(url, true);
+        };
+
+        const champQ = form.querySelector('[name="q"]');
+        if (champQ instanceof HTMLInputElement) {
+            champQ.addEventListener('input', () => {
+                window.clearTimeout(filtreTimer);
+                filtreTimer = window.setTimeout(appliquerFiltres, 400);
+            });
+        }
+
+        const champCategorie = form.querySelector('[name="categorie"]');
+        if (champCategorie instanceof HTMLSelectElement) {
+            champCategorie.addEventListener('change', appliquerFiltres);
+        }
+
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            window.clearTimeout(filtreTimer);
+            appliquerFiltres();
+        });
+
+        const resynchroniserFiltres = () => {
+            const params = new URL(window.location.href).searchParams;
+            if (champQ instanceof HTMLInputElement) {
+                champQ.value = params.get('q') || '';
+            }
+            if (champCategorie instanceof HTMLSelectElement) {
+                champCategorie.value = params.get('categorie') || '';
+            }
+        };
+
+        window.addEventListener('popstate', () => {
+            resynchroniserFiltres();
+            loadPage(window.location.href, false);
+        });
+    } else {
+        window.addEventListener('popstate', () => {
+            loadPage(window.location.href, false);
+        });
+    }
 })();

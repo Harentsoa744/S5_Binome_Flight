@@ -158,17 +158,47 @@ class CommandeController
         }
 
         $role = $utilisateur['role'] ?? null;
-        if ($role === 'user') {
-            $commandes = $this->commandeModel->trouverPourClient((int) ($utilisateur['id'] ?? 0));
-        } elseif (in_array($role, ['admin', 'gestionnaire'], true)) {
-            $commandes = $this->commandeModel->trouverToutes();
-        } else {
+        if (!in_array($role, ['user', 'admin', 'gestionnaire'], true)) {
             $this->app->halt(403, 'Accès interdit');
             return;
         }
 
+        $query = $this->app->request()->query->getData();
+        $q = isset($query['q']) && is_string($query['q']) ? trim($query['q']) : '';
+        $statut = isset($query['statut']) && is_string($query['statut'])
+            ? $query['statut']
+            : null;
+        if ($statut !== null && !in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
+            $statut = null;
+        }
+        $debut = $this->dateValide($query['debut'] ?? null);
+        $fin = $this->dateValide($query['fin'] ?? null);
+        $tri = isset($query['tri']) && is_string($query['tri']) ? $query['tri'] : 'id';
+        $ordre = isset($query['ordre']) && $query['ordre'] === 'asc' ? 'asc' : 'desc';
+
+        $filtres = [
+            'q' => $role === 'user' ? '' : $q,
+            'statut' => $statut,
+            'debut' => $debut,
+            'fin' => $fin,
+            'tri' => $tri,
+            'ordre' => $ordre,
+        ];
+        $clientId = $role === 'user' ? (int) ($utilisateur['id'] ?? 0) : null;
+        $qRecherche = $role === 'user' ? '' : $q;
+        $commandes = $this->commandeModel->rechercher(
+            $clientId,
+            $qRecherche,
+            $statut,
+            $debut,
+            $fin,
+            $tri,
+            $ordre
+        );
+
         $this->app->render('commandes/index', [
             'commandes' => $commandes,
+            'filtres' => $filtres,
             'utilisateur' => $utilisateur,
             'csrf_token' => $this->csrfToken(),
         ]);
@@ -374,6 +404,19 @@ class CommandeController
         }
 
         return $valide;
+    }
+
+    private function dateValide(mixed $valeur): ?string
+    {
+        if (!is_string($valeur) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $valeur)) {
+            return null;
+        }
+        $parts = explode('-', $valeur);
+        if (count($parts) !== 3 || !checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
+            return null;
+        }
+
+        return $valeur;
     }
 
     private function csrfToken(): string

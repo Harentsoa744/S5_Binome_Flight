@@ -29,12 +29,22 @@ class ProduitController
 
     public function index(): void
     {
-        $pagination = $this->produitModel->trouverPage($this->requestedPage());
+        $filtres = $this->filtresDemandes();
+        $pagination = $this->produitModel->trouverPage(
+            $this->requestedPage(),
+            8,
+            true,
+            $filtres['q'],
+            $filtres['categorie'],
+            $filtres['tri'],
+            $filtres['ordre']
+        );
         $query = $this->app->request()->query->getData();
 
         if (($query['fragment'] ?? null) === '1') {
             echo $this->twig->render('produits/_liste.twig', [
                 'pagination' => $pagination,
+                'filtres' => $filtres,
                 'utilisateur' => $this->session->get('utilisateur'),
                 'csrf_token' => $this->csrfToken(),
             ]);
@@ -43,6 +53,8 @@ class ProduitController
 
         $this->app->render('produits/index', [
             'pagination' => $pagination,
+            'filtres' => $filtres,
+            'categories' => $this->produitModel->trouverCategories(),
             'utilisateur' => $this->session->get('utilisateur'),
             'csrf_token' => $this->csrfToken(),
         ]);
@@ -375,6 +387,25 @@ class ProduitController
         $page = filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT);
 
         return $page !== false ? max(1, $page) : 1;
+    }
+
+    /** @return array{q:string,categorie:int|null,tri:string,ordre:string} */
+    private function filtresDemandes(): array
+    {
+        $query = $this->app->request()->query->getData();
+
+        $q = isset($query['q']) && is_string($query['q']) ? trim($query['q']) : '';
+        $categorie = isset($query['categorie']) && is_string($query['categorie'])
+            ? filter_var($query['categorie'], FILTER_VALIDATE_INT)
+            : false;
+        $tri = isset($query['tri']) && is_string($query['tri']) ? $query['tri'] : 'categorie';
+
+        return [
+            'q' => $q,
+            'categorie' => $categorie === false ? null : (int) $categorie,
+            'tri' => $tri,
+            'ordre' => isset($query['ordre']) && $query['ordre'] === 'desc' ? 'desc' : 'asc',
+        ];
     }
 
     private function csrfToken(): string

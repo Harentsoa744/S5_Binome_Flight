@@ -124,17 +124,7 @@ class CommandeModel
      */
     public function trouverPourClient(int $clientId): array
     {
-        $stmt = $this->db->prepare(
-            'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
-                    o.created_at, o.status, o.total
-             FROM orders o
-             JOIN utilisateurs u ON u.id = o.customer_id
-             WHERE o.customer_id = :customer_id
-             ORDER BY o.id DESC'
-        );
-        $stmt->execute([':customer_id' => $clientId]);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $this->rechercher($clientId, '', null, null, null, 'id', 'desc');
     }
 
     /**
@@ -142,16 +132,70 @@ class CommandeModel
      */
     public function trouverToutes(): array
     {
-        $stmt = $this->db->query(
-            'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
-                    o.created_at, o.status, o.total
-             FROM orders o
-             JOIN utilisateurs u ON u.id = o.customer_id
-             ORDER BY o.id DESC'
-        );
-        if ($stmt === false) {
-            throw new RuntimeException('Impossible de charger les commandes.');
+        return $this->rechercher(null, '', null, null, null, 'id', 'desc');
+    }
+
+    /**
+     * @return list<array{id:int,customer_id:int,customer_name:string,email:string,created_at:string,status:string,total:float}>
+     */
+    public function rechercher(
+        ?int $clientId,
+        string $q,
+        ?string $statut,
+        ?string $debut,
+        ?string $fin,
+        string $tri,
+        string $ordre
+    ): array {
+        $conditions = [];
+        $params = [];
+
+        if ($clientId !== null) {
+            $conditions[] = 'o.customer_id = :client';
+            $params[':client'] = $clientId;
         }
+        $q = trim($q);
+        if ($q !== '') {
+            $conditions[] = '(u.nom LIKE :q1 OR u.email LIKE :q2)';
+            $params[':q1'] = '%' . $q . '%';
+            $params[':q2'] = '%' . $q . '%';
+        }
+        if ($statut !== null && in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
+            $conditions[] = 'o.status = :statut';
+            $params[':statut'] = $statut;
+        }
+        if ($debut !== null) {
+            $conditions[] = 'o.created_at >= :debut';
+            $params[':debut'] = $debut;
+        }
+        if ($fin !== null) {
+            $conditions[] = "o.created_at < date(:fin, '+1 day')";
+            $params[':fin'] = $fin;
+        }
+
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $tris = [
+            'id' => 'o.id',
+            'date' => 'o.created_at',
+            'statut' => 'o.status',
+            'total' => 'o.total',
+            'client' => 'u.nom',
+        ];
+        $colonne = $tris[$tri] ?? 'o.id';
+        $direction = strtolower($ordre) === 'asc' ? 'ASC' : 'DESC';
+
+        $sql = 'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
+                       o.created_at, o.status, o.total
+                FROM orders o
+                JOIN utilisateurs u ON u.id = o.customer_id
+                ' . $where . '
+                ORDER BY ' . $colonne . ' ' . $direction . ', o.id DESC';
+
+        $stmt = $this->db->prepare($sql);
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value, $name === ':client' ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
