@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Model;
+
+use flight\database\SimplePdo;
+use PDO;
+use RuntimeException;
+
+class CommandeModel
+{
+    private SimplePdo $db;
+
+    public function __construct(SimplePdo $db)
+    {
+        $this->db = $db;
+    }
+
+    /**
+     * @param array<int, int> $panier Product ID => quantity
+     */
+    public function creer(int $clientId, array $panier): int
+    {
+        if ($clientId < 1 || $panier === []) {
+            throw new \InvalidArgumentException('Le panier est vide ou invalide.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $commande = $this->db->prepare(
+                "INSERT INTO orders (customer_id, status, total) VALUES (:customer_id, 'draft', 0)"
+            );
+            $commande->execute([':customer_id' => $clientId]);
+            $commandeId = (int) $this->db->lastInsertId();
+
+            $produitStatement = $this->db->prepare(
+                'SELECT id, nom, prix FROM produits WHERE id = :id AND disponible = 1'
+            );
+            $ligneStatement = $this->db->prepare(
+                'INSERT INTO order_lines (order_id, product_id, product_name, quantity, unit_price)
+                 VALUES (:order_id, :product_id, :product_name, :quantity, :unit_price)'
+            );
+
+            foreach ($panier as $produitId => $quantite) {
+                if ($produitId < 1 || $quantite < 1) {
+                    throw new \InvalidArgumentException('Le panier contient une quantité invalide.');
+                }
+
+                $produitStatement->execute([':id' => $produitId]);
+                $produit = $produitStatement->fetch(PDO::FETCH_ASSOC);
+                if (!is_array($produit)) {
+                    throw new \DomainException('Un produit du panier n’est plus disponible.');
+                }
+
+                $ligneStatement->execute([
+                    ':order_id' => $commandeId,
+                    ':product_id' => $produitId,
+                    ':product_name' => $produit['nom'],
+                    ':quantity' => $quantite,
+                    ':unit_price' => $produit['prix'],
+                ]);
+            }
+
+            $this->recalculerTotal($commandeId);
+            $this->db->commit();
+
+            return $commandeId;
+        } catch (\Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    /**
+     * @return list<array{id:int,nom:string,prix:float,image:string|null,quantite:int,sous_total:float}>
+     */
+    /**
+     * @param array<int, int> $panier
+     * @return list<array{id:int,nom:string,prix:float,image:string|null,quantite:int,sous_total:float}>
+     */
+    public function trouverProduitsDuPanier(array $panier): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, nom, prix, image FROM produits WHERE id = :id AND disponible = 1'
+        );
+        $produits = [];
+        foreach ($panier as $id => $quantite) {
+            if ($id < 1 || $quantite < 1) {
+                continue;
+            }
+            $stmt->execute([':id' => $id]);
+            $produit = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($produit)) {
+                continue;
+            }
+
+            $prix = (float) $produit['prix'];
+            $produits[] = [
+                'id' => (int) $produit['id'],
+                'nom' => (string) $produit['nom'],
+                'prix' => $prix,
+                'image' => $produit['image'] !== null ? (string) $produit['image'] : null,
+                'quantite' => $quantite,
+                'sous_total' => $prix * $quantite,
+            ];
+        }
+
+        return $produits;
+    }
+
+    public function produitDisponible(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM produits WHERE id = :id AND disponible = 1');
+        $stmt->execute([':id' => $id]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * @return list<array{id:int,customer_id:int,customer_name:string,email:string,created_at:string,status:string,total:float}>
+     */
+    public function trouverPourClient(int $clientId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
+                    o.created_at, o.status, o.total
+             FROM orders o
+             JOIN utilisateurs u ON u.id = o.customer_id
+             WHERE o.customer_id = :customer_id
+             ORDER BY o.id DESC'
+        );
+        $stmt->execute([':customer_id' => $clientId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @return list<array{id:int,customer_id:int,customer_name:string,email:string,created_at:string,status:string,total:float}>
+     */
+    public function trouverToutes(): array
+    {
+        $stmt = $this->db->query(
+            'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
+                    o.created_at, o.status, o.total
+             FROM orders o
+             JOIN utilisateurs u ON u.id = o.customer_id
+             ORDER BY o.id DESC'
+        );
+        if ($stmt === false) {
+            throw new RuntimeException('Impossible de charger les commandes.');
+        }
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @return array{commande:array{id:int,customer_id:int,customer_name:string,email:string,created_at:string,status:string,total:float},lignes:list<array{id:int,product_id:int|null,product_name:string,quantity:int,unit_price:float,line_total:float}>}|null
+     */
+    public function trouverDetail(int $id, ?int $clientId = null): ?array
+    {
+        $sql = 'SELECT o.id, o.customer_id, u.nom AS customer_name, u.email,
+                       o.created_at, o.status, o.total
+                FROM orders o
+                JOIN utilisateurs u ON u.id = o.customer_id
+                WHERE o.id = :id';
+        $params = [':id' => $id];
+        if ($clientId !== null) {
+            $sql .= ' AND o.customer_id = :customer_id';
+            $params[':customer_id'] = $clientId;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $commande = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($commande)) {
+            return null;
+        }
+
+        $lignesStatement = $this->db->prepare(
+            'SELECT id, product_id, product_name, quantity, unit_price,
+                    quantity * unit_price AS line_total
+             FROM order_lines WHERE order_id = :order_id ORDER BY id'
+        );
+        $lignesStatement->execute([':order_id' => $id]);
+
+        $commandeData = [
+            'id' => (int) $commande['id'],
+            'customer_id' => (int) $commande['customer_id'],
+            'customer_name' => (string) $commande['customer_name'],
+            'email' => (string) $commande['email'],
+            'created_at' => (string) $commande['created_at'],
+            'status' => (string) $commande['status'],
+            'total' => (float) $commande['total'],
+        ];
+        $lignes = [];
+        foreach ($lignesStatement->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            $lignes[] = [
+                'id' => (int) $ligne['id'],
+                'product_id' => $ligne['product_id'] === null ? null : (int) $ligne['product_id'],
+                'product_name' => (string) $ligne['product_name'],
+                'quantity' => (int) $ligne['quantity'],
+                'unit_price' => (float) $ligne['unit_price'],
+                'line_total' => (float) $ligne['line_total'],
+            ];
+        }
+
+        return ['commande' => $commandeData, 'lignes' => $lignes];
+    }
+
+    public function modifierQuantite(int $commandeId, int $clientId, int $ligneId, int $quantite): bool
+    {
+        if ($quantite < 1) {
+            return false;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "UPDATE order_lines SET quantity = :quantity
+                 WHERE id = :line_id AND order_id = :order_id
+                   AND EXISTS (
+                       SELECT 1 FROM orders
+                       WHERE orders.id = order_lines.order_id
+                         AND customer_id = :customer_id AND status = 'draft'
+                   )"
+            );
+            $stmt->execute([
+                ':quantity' => $quantite,
+                ':line_id' => $ligneId,
+                ':order_id' => $commandeId,
+                ':customer_id' => $clientId,
+            ]);
+            if ($stmt->rowCount() === 0) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $this->recalculerTotal($commandeId);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function supprimerLigne(int $commandeId, int $clientId, int $ligneId): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "DELETE FROM order_lines
+                 WHERE id = :line_id AND order_id = :order_id
+                   AND EXISTS (
+                       SELECT 1 FROM orders
+                       WHERE orders.id = order_lines.order_id
+                         AND customer_id = :customer_id AND status = 'draft'
+                   )"
+            );
+            $stmt->execute([
+                ':line_id' => $ligneId,
+                ':order_id' => $commandeId,
+                ':customer_id' => $clientId,
+            ]);
+            if ($stmt->rowCount() === 0) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $this->recalculerTotal($commandeId);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function annulerBrouillon(int $commandeId, int $clientId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE orders SET status = 'cancelled'
+             WHERE id = :id AND customer_id = :customer_id AND status = 'draft'"
+        );
+
+        return $stmt->execute([':id' => $commandeId, ':customer_id' => $clientId])
+            && $stmt->rowCount() === 1;
+    }
+
+    public function changerStatut(int $commandeId, string $statut): bool
+    {
+        if (!in_array($statut, ['validated', 'delivered'], true)) {
+            return false;
+        }
+        $previous = $statut === 'validated' ? 'draft' : 'validated';
+        $stmt = $this->db->prepare(
+            'UPDATE orders SET status = :status WHERE id = :id AND status = :previous'
+        );
+
+        return $stmt->execute([
+            ':id' => $commandeId,
+            ':status' => $statut,
+            ':previous' => $previous,
+        ]) && $stmt->rowCount() === 1;
+    }
+
+    public function annulerParGestionnaire(int $commandeId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE orders SET status = 'cancelled'
+             WHERE id = :id AND status IN ('draft', 'validated')"
+        );
+
+        return $stmt->execute([':id' => $commandeId]) && $stmt->rowCount() === 1;
+    }
+
+    private function recalculerTotal(int $commandeId): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE orders
+             SET total = COALESCE(
+                 (SELECT SUM(quantity * unit_price) FROM order_lines WHERE order_id = :order_id),
+                 0
+             )
+             WHERE id = :id'
+        );
+        $stmt->execute([':order_id' => $commandeId, ':id' => $commandeId]);
+    }
+}

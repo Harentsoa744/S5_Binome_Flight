@@ -11,8 +11,15 @@
             <div class="navbar-nav me-auto">
                 <a class="nav-link" href="{{ base_url }}home">Accueil</a>
                 <a class="nav-link" href="{{ base_url }}produits">Produits</a>
+                {% if utilisateur and utilisateur.role is defined and utilisateur.role == 'user' %}
+                    <a class="nav-link" href="{{ base_url }}panier">Panier</a>
+                    <a class="nav-link" href="{{ base_url }}commandes">Mes commandes</a>
+                {% elseif utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
+                    <a class="nav-link" href="{{ base_url }}commandes">Commandes</a>
+                {% endif %}
                 {% if utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
                     <a class="nav-link" href="{{ base_url }}gestion">Gestion</a>
+                    <a class="nav-link" href="{{ base_url }}gestion/produits">Gérer les produits</a>
                     <a class="nav-link" href="{{ base_url }}produits/ajouter">Ajouter un produit</a>
                 {% endif %}
                 {% if utilisateur and utilisateur.role is defined and utilisateur.role == 'admin' %}

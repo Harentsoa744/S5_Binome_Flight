@@ -20,9 +20,10 @@ class ProduitModel
     /**
      * @return array{produits:list<array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie:string|null}>,total:int,page:int,pages:int}
      */
-    public function trouverPage(int $page, int $parPage = 8): array
+    public function trouverPage(int $page, int $parPage = 8, bool $disponiblesSeulement = true): array
     {
-        $countStatement = $this->db->query('SELECT COUNT(*) FROM produits');
+        $condition = $disponiblesSeulement ? ' WHERE disponible = 1' : '';
+        $countStatement = $this->db->query('SELECT COUNT(*) FROM produits' . $condition);
         if ($countStatement === false) {
             throw new RuntimeException('Impossible de compter les produits.');
         }
@@ -36,6 +37,7 @@ class ProduitModel
                 c.nom AS categorie
             FROM produits p
             LEFT JOIN categories c ON c.id = p.categorie_id
+            {$condition}
             ORDER BY c.nom, p.nom
             LIMIT :limit OFFSET :offset
         ";
@@ -51,6 +53,25 @@ class ProduitModel
             'page' => $page,
             'pages' => $pages,
         ];
+    }
+
+    /**
+     * @return list<array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie:string|null}>
+     */
+    public function trouverTous(): array
+    {
+        $stmt = $this->db->query(
+            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
+                    c.nom AS categorie
+             FROM produits p
+             LEFT JOIN categories c ON c.id = p.categorie_id
+             ORDER BY c.nom, p.nom'
+        );
+        if ($stmt === false) {
+            throw new RuntimeException('Impossible de charger les produits.');
+        }
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -146,5 +167,12 @@ class ProduitModel
             ':image' => $produit['image'],
             ':disponible' => $produit['disponible'],
         ]);
+    }
+
+    public function changerDisponibilite(int $id, int $disponible): bool
+    {
+        $stmt = $this->db->prepare('UPDATE produits SET disponible = :disponible WHERE id = :id');
+
+        return $stmt->execute([':id' => $id, ':disponible' => $disponible]);
     }
 }

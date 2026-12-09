@@ -26,3 +26,12 @@ passe avec `password_hash` et `PASSWORD_DEFAULT`, comme lors de l'inscription.
 | Gestionnaire | `gestionnaire@flight.test` | `GestionDemo!2026` |
 | Commercial | `commercial@flight.test` | `CommercialDemo!2026` |
 | Utilisateur | `utilisateur@flight.test` | `UserDemo!2026` |
+
+Les gestionnaires et administrateurs peuvent gérer la disponibilité des produits
+depuis `/gestion/produits`. Un produit rendu indisponible est conservé dans la base,
+mais n’apparaît plus dans le catalogue public; il peut être réactivé depuis cette vue.
+
+Les clients (rôle `user`) peuvent ajouter des produits disponibles au panier, confirmer
+une commande et consulter ou modifier leurs brouillons depuis `/panier` et `/commandes`.
+Les gestionnaires et administrateurs peuvent consulter les commandes, les valider, les
+marquer comme livrées ou les annuler. Appliquez le nouveau schéma avec `php runway migrate`.

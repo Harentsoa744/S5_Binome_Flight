@@ -11,6 +11,7 @@
 
 use App\Controller\HomeController;
 use App\Controller\AdminController;
+use App\Controller\CommandeController;
 use App\Controller\PostController;
 use App\Controller\SecurityController;
 use App\Controller\ProduitController;
@@ -35,9 +36,23 @@ $router->group('', function (Router $router) use ($config, $app, $session) {
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
     $router->post('/logout', [SecurityController::class, 'logout']);
+    $router->get('/panier', [CommandeController::class, 'panier']);
+    $router->post('/panier/ajouter/@id:[0-9]+', [CommandeController::class, 'ajouterAuPanier']);
+    $router->post('/panier/modifier/@id:[0-9]+', [CommandeController::class, 'modifierPanier']);
+    $router->post('/panier/retirer/@id:[0-9]+', [CommandeController::class, 'retirerDuPanier']);
+    $router->post('/commandes', [CommandeController::class, 'creer']);
+    $router->get('/commandes', [CommandeController::class, 'index']);
+    $router->get('/commandes/@id:[0-9]+', [CommandeController::class, 'details']);
+    $router->post('/commandes/@id:[0-9]+/lignes/modifier', [CommandeController::class, 'modifierLigne']);
+    $router->post('/commandes/@id:[0-9]+/lignes/supprimer', [CommandeController::class, 'supprimerLigne']);
+    $router->post('/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annulerBrouillon']);
+    $router->post('/gestion/commandes/@id:[0-9]+/statut', [CommandeController::class, 'changerStatut']);
+    $router->post('/gestion/commandes/@id:[0-9]+/annuler', [CommandeController::class, 'annulerParGestionnaire']);
     $router->get('/admin', [AdminController::class, 'index']);
     $router->get('/admin/utilisateurs', [AdminController::class, 'utilisateurs']);
     $router->post('/admin/utilisateurs/@id:[0-9]+/role', [AdminController::class, 'modifierRole']);
+    $router->get('/gestion/produits', [ProduitController::class, 'gestionProduits']);
+    $router->post('/gestion/produits/@id:[0-9]+/disponibilite', [ProduitController::class, 'changerDisponibilite']);
     $router->get('/gestion', function () use ($app, $session) {
         $utilisateur = verifierAcces($app, $session, ['admin', 'gestionnaire']);
         if ($utilisateur === null) {

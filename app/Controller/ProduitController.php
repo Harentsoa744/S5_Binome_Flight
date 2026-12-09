@@ -36,6 +36,7 @@ class ProduitController
             echo $this->twig->render('produits/_liste.twig', [
                 'pagination' => $pagination,
                 'utilisateur' => $this->session->get('utilisateur'),
+                'csrf_token' => $this->csrfToken(),
             ]);
             return;
         }
@@ -47,20 +48,37 @@ class ProduitController
         ]);
     }
 
+    public function gestionProduits(): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $this->app->render('gestion/produits', [
+            'produits' => $this->produitModel->trouverTous(),
+            'utilisateur' => $utilisateur,
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
     /**
      * @param string|int $id
      */
     public function details($id): void
     {
         $produit = $this->produitModel->trouverDetailParId((int) $id);
-        if ($produit === null) {
+        $utilisateur = $this->session->get('utilisateur');
+        $peutVoirIndisponible = is_array($utilisateur)
+            && in_array($utilisateur['role'] ?? null, ['admin', 'gestionnaire'], true);
+        if ($produit === null || ((int) $produit['disponible'] !== 1 && !$peutVoirIndisponible)) {
             $this->rendreProduitIntrouvable();
             return;
         }
 
         $this->app->render('produits/details', [
             'produit' => $produit,
-            'utilisateur' => $this->session->get('utilisateur'),
+            'utilisateur' => $utilisateur,
             'csrf_token' => $this->csrfToken(),
         ]);
     }
@@ -160,6 +178,42 @@ class ProduitController
 
         $this->produitModel->modifier($productId, $produit);
         $this->app->redirect('/produits');
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function changerDisponibilite($id): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken($input)) {
+            $this->app->halt(403, 'Jeton de sécurité invalide');
+            return;
+        }
+
+        $disponible = $input['disponible'] ?? null;
+        if (!is_string($disponible) || !in_array($disponible, ['0', '1'], true)) {
+            $this->app->halt(400, 'État de disponibilité invalide');
+            return;
+        }
+
+        $productId = (int) $id;
+        if ($this->produitModel->trouverParId($productId) === null) {
+            $this->rendreProduitIntrouvable();
+            return;
+        }
+
+        if (!$this->produitModel->changerDisponibilite($productId, (int) $disponible)) {
+            $this->app->halt(500, 'Impossible de modifier la disponibilité du produit');
+            return;
+        }
+
+        $this->app->redirect('/gestion/produits');
     }
 
     /**

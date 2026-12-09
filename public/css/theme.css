@@ -112,8 +112,9 @@ body {
     letter-spacing: 0.06em;
     line-height: 1;
 }
+
 .page-link{
-    color: #F5B700;
+    color: #1C1C1C;
 }
 .active .page-link{
     color: #f3f4f6;

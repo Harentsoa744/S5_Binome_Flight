@@ -1,0 +1,71 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Gestion des produits — Tia Tsaky{% endblock %}
+
+{% block body %}
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1>Gestion des produits</h1>
+        <p class="text-muted mb-0">Seuls les produits disponibles sont affichés dans le catalogue public.</p>
+    </div>
+    <a href="{{ base_url }}produits/ajouter" class="btn btn-primaire">Ajouter un produit</a>
+</div>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Catégorie</th>
+                    <th scope="col">Prix</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for produit in produits %}
+                    <tr>
+                        <td>
+                            <a href="{{ base_url }}produits/{{ produit.id }}">{{ produit.nom }}</a>
+                        </td>
+                        <td>{{ produit.categorie ?: '—' }}</td>
+                        <td>{{ produit.prix|number_format(0, ',', ' ') }} Ar</td>
+                        <td>
+                            {% if produit.disponible == 1 %}
+                                <span class="badge text-bg-success">Disponible</span>
+                            {% else %}
+                                <span class="badge text-bg-secondary">Masqué du catalogue</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ base_url }}produits/{{ produit.id }}/modifier"
+                                   class="btn btn-outline-dark btn-sm">Modifier</a>
+                                <form action="{{ base_url }}gestion/produits/{{ produit.id }}/disponibilite"
+                                      method="post">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="disponible"
+                                           value="{% if produit.disponible == 1 %}0{% else %}1{% endif %}">
+                                    {% if produit.disponible == 1 %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            Masquer
+                                        </button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-outline-success btn-sm">
+                                            Rendre disponible
+                                        </button>
+                                    {% endif %}
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Aucun produit enregistré.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

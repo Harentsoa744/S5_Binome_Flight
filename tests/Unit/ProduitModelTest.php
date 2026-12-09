@@ -58,6 +58,41 @@ class ProduitModelTest extends TestCase
         self::assertNull($this->model->trouverDetailParId(404));
     }
 
+    public function testPublicPaginationOnlyListsAvailableProducts(): void
+    {
+        foreach ([['Disponible', 1], ['Masqué', 0]] as [$nom, $disponible]) {
+            $stmt = $this->db->prepare(
+                'INSERT INTO produits (nom, prix, categorie_id, disponible)
+                 VALUES (:nom, 1000, 1, :disponible)'
+            );
+            $stmt->execute([':nom' => $nom, ':disponible' => $disponible]);
+        }
+
+        $catalogue = $this->model->trouverPage(1);
+        self::assertSame(1, $catalogue['total']);
+        self::assertSame('Disponible', $catalogue['produits'][0]['nom']);
+        self::assertCount(2, $this->model->trouverTous());
+    }
+
+    public function testChangingAvailabilityKeepsProductInDatabase(): void
+    {
+        $this->model->creer([
+            'nom' => 'Produit',
+            'description' => '',
+            'prix' => 1000.0,
+            'categorie_id' => 1,
+            'image' => null,
+            'disponible' => 1,
+        ]);
+
+        self::assertTrue($this->model->changerDisponibilite(1, 0));
+        $produit = $this->model->trouverParId(1);
+        self::assertNotNull($produit);
+        self::assertSame(0, $produit['disponible']);
+        self::assertSame(0, $this->model->trouverPage(1)['total']);
+        self::assertCount(1, $this->model->trouverTous());
+    }
+
     public function testCreateAndUpdatePersistProductImage(): void
     {
         $this->model->creer([

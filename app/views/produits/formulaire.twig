@@ -12,7 +12,8 @@
                     <div class="alert alert-danger" role="alert">{{ erreur }}</div>
                 {% endif %}
                 <form action="{% if produit %}{{ base_url }}produits/{{ produit.id }}/modifier{% else %}{{ base_url }}produits/ajouter{% endif %}"
-                      method="post" enctype="multipart/form-data">
+                      method="post" enctype="multipart/form-data"
+                      {% if produit %}data-confirm-submit="Confirmer l’enregistrement des modifications ?"{% endif %}>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="mb-3">
                         <label for="nom" class="form-label">Nom</label>
@@ -66,4 +67,8 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_url }}js/produits.js" defer></script>
 {% endblock %}

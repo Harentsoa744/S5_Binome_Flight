@@ -1,4 +1,15 @@
 (() => {
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm-submit')) {
+            return;
+        }
+
+        if (!window.confirm(form.dataset.confirmSubmit || 'Confirmer l’enregistrement des modifications ?')) {
+            event.preventDefault();
+        }
+    });
+
     const results = document.querySelector('#produits-results');
     if (!results) {
         return;

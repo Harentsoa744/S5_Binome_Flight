@@ -29,35 +29,33 @@ CREATE TABLE IF NOT EXISTS produits (
     description TEXT,
     prix REAL NOT NULL CHECK(prix >= 0),
     categorie_id INTEGER,
-    disponible INTEGER NOT NULL DEFAULT 1,
+    disponible INTEGER NOT NULL DEFAULT 1
+        CHECK (disponible IN (0, 1)),   
     image TEXT NULL,
     FOREIGN KEY (categorie_id)
         REFERENCES categories(id)
 );
 
-CREATE TABLE IF NOT EXISTS commandes (
+CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id INTEGER,
-    utilisateur_id INTEGER,
-    date_commande DATETIME DEFAULT CURRENT_TIMESTAMP,
-    statut TEXT NOT NULL DEFAULT 'En attente',
-    total REAL NOT NULL DEFAULT 0,
-    FOREIGN KEY (client_id)
-        REFERENCES clients(id) ON DELETE SET NULL,
-    FOREIGN KEY (utilisateur_id)
-        REFERENCES utilisateurs(id) ON DELETE SET NULL,
-    CHECK (statut IN ('En attente', 'En préparation',
-                      'Servie', 'Annulée'))
+    customer_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
+    total REAL NOT NULL DEFAULT 0 CHECK (total >= 0),
+    FOREIGN KEY (customer_id)
+        REFERENCES utilisateurs(id) ON DELETE RESTRICT
 );
 
-CREATE TABLE IF NOT EXISTS lignes_commande (
+CREATE TABLE IF NOT EXISTS order_lines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    commande_id INTEGER NOT NULL,
-    produit_id INTEGER,
-    quantite INTEGER NOT NULL CHECK(quantite > 0),
-    prix_unitaire REAL NOT NULL CHECK(prix_unitaire >= 0),
-    FOREIGN KEY (commande_id)
-        REFERENCES commandes(id) ON DELETE CASCADE,
-    FOREIGN KEY (produit_id)
+    order_id INTEGER NOT NULL,
+    product_id INTEGER,
+    product_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price REAL NOT NULL CHECK (unit_price >= 0),
+    FOREIGN KEY (order_id)
+        REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id)
         REFERENCES produits(id) ON DELETE SET NULL
 );
