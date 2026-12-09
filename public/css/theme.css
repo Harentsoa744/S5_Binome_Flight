@@ -97,3 +97,11 @@ body {
     max-height: 180px;
     object-fit: contain;
 }
+.page-link{
+    color: #F5B700;
+}
+.active .page-link{
+    color: #f3f4f6;
+    background-color: #F5B700;
+    border: #F5B700;
+}
