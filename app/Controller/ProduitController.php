@@ -54,7 +54,7 @@ class ProduitController
     {
         $produit = $this->produitModel->trouverDetailParId((int) $id);
         if ($produit === null) {
-            $this->app->halt(404, 'Produit introuvable');
+            $this->rendreProduitIntrouvable();
             return;
         }
 
@@ -116,7 +116,7 @@ class ProduitController
 
         $produit = $this->produitModel->trouverParId((int) $id);
         if ($produit === null) {
-            $this->app->halt(404, 'Produit introuvable');
+            $this->rendreProduitIntrouvable();
             return;
         }
 
@@ -136,7 +136,7 @@ class ProduitController
         $productId = (int) $id;
         $existant = $this->produitModel->trouverParId($productId);
         if ($existant === null) {
-            $this->app->halt(404, 'Produit introuvable');
+            $this->rendreProduitIntrouvable();
             return;
         }
 
@@ -236,6 +236,15 @@ class ProduitController
             'categories' => $this->produitModel->trouverCategories(),
             'erreur' => $erreur,
             'utilisateur' => $utilisateur,
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
+    private function rendreProduitIntrouvable(): void
+    {
+        $this->app->response()->status(404);
+        $this->app->render('produits/introuvable', [
+            'utilisateur' => $this->session->get('utilisateur'),
             'csrf_token' => $this->csrfToken(),
         ]);
     }

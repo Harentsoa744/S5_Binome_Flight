@@ -1,0 +1,17 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Produit introuvable — Tia Tsaky{% endblock %}
+
+{% block body %}
+<section class="not-found-page card shadow-sm text-center" aria-labelledby="not-found-title">
+    <p class="not-found-code mb-2" aria-hidden="true">404</p>
+    <h1 id="not-found-title" class="h2">Ce produit est introuvable</h1>
+    <p class="lead text-muted mb-4">
+        Le produit demandé n’existe plus ou le lien utilisé est incorrect.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="{{ base_url }}home" class="btn btn-primaire">Retour à l’accueil</a>
+        <a href="{{ base_url }}produits" class="btn btn-outline-dark">Voir tous les produits</a>
+    </div>
+</section>
+{% endblock %}

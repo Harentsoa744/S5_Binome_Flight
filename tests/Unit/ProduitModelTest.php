@@ -53,6 +53,11 @@ class ProduitModelTest extends TestCase
         self::assertSame('produits/3.jpg', $page['produits'][0]['image']);
     }
 
+    public function testDetailLookupReturnsNullWhenProductDoesNotExist(): void
+    {
+        self::assertNull($this->model->trouverDetailParId(404));
+    }
+
     public function testCreateAndUpdatePersistProductImage(): void
     {
         $this->model->creer([
