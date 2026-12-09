@@ -10,6 +10,7 @@
  */
 
 use App\Controller\HomeController;
+use App\Controller\AdminController;
 use App\Controller\PostController;
 use App\Controller\SecurityController;
 use App\Controller\ProduitController;
@@ -24,22 +25,18 @@ $router->group('', function (Router $router) use ($config, $app, $session) {
     $router->get('/login', [SecurityController::class, 'loginForm']);
     $router->get('/home', [HomeController::class, 'index']);
     $router->get('/produits', [ProduitController::class, 'index']);
+    $router->get('/produits/ajouter', [ProduitController::class, 'ajouterForm']);
+    $router->post('/produits/ajouter', [ProduitController::class, 'ajouter']);
+    $router->get('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'modifierForm']);
+    $router->post('/produits/@id:[0-9]+/modifier', [ProduitController::class, 'modifier']);
     $router->get('/login_form', [SecurityController::class, 'loginForm']);
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
     $router->post('/logout', [SecurityController::class, 'logout']);
-    $router->get('/admin', function () use ($app, $session) {
-        $utilisateur = verifierAcces($app, $session, ['admin']);
-        if ($utilisateur === null) {
-            return;
-        }
-
-        $app->render('admin/index', [
-            'utilisateur' => $utilisateur,
-            'csrf_token' => (string) $session->get('security.csrf_token', ''),
-        ]);
-    });
+    $router->get('/admin', [AdminController::class, 'index']);
+    $router->get('/admin/utilisateurs', [AdminController::class, 'utilisateurs']);
+    $router->post('/admin/utilisateurs/@id:[0-9]+/role', [AdminController::class, 'modifierRole']);
     $router->get('/gestion', function () use ($app, $session) {
         $utilisateur = verifierAcces($app, $session, ['admin', 'gestionnaire']);
         if ($utilisateur === null) {

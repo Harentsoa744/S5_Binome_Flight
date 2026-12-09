@@ -1,46 +1,31 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends 'layout.twig' %}
 
-    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
-    <link rel="stylesheet" href="/css/theme.css">
+{% block title %}Administration — Tia Tsaky{% endblock %}
 
-    <title>Accueil</title>
-</head>
-
-<body>
-
-    <nav class="navbar bg-primaire text-white px-4 py-3">
-        <h2>Mon application</h2>
-
-        <form action="/logout" method="post" class="d-inline">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-light">Déconnexion</button>
-        </form>
-    </nav>
-
-    <div class="container mt-5">
-
-        <div class="card shadow p-4">
-
-            <h1>Bienvenue {{ utilisateur.nom }} !</h1>
-
-            <p>
-                Vous êtes connecté avec l'adresse :
-                <strong>{{ utilisateur.email }}</strong>
-            </p>
-
-            <p>
-                Votre rôle :
-                <strong>{{ utilisateur.role }}</strong>
-            </p>
-
+{% block body %}
+<div class="page-heading mb-4">
+    <h1>Administration</h1>
+    <p class="text-muted">Gérez les comptes et les produits de l’application.</p>
+</div>
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Utilisateurs</h2>
+                <p>Consultez les comptes et attribuez les rôles.</p>
+                <a href="{{ base_url }}admin/utilisateurs" class="btn btn-primaire">Gérer les utilisateurs</a>
+            </div>
         </div>
-
     </div>
-
-</body>
-</html>
-```
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Produits</h2>
+                <p>Ajoutez ou modifiez les produits du menu.</p>
+                <a href="{{ base_url }}produits" class="btn btn-primaire">Voir les produits</a>
+                <a href="{{ base_url }}produits/ajouter" class="btn btn-outline-dark">Ajouter un produit</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

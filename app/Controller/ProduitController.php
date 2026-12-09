@@ -1,20 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller;
 
 use App\Model\ProduitModel;
 use flight\database\SimplePdo;
+use flight\Engine;
+use flight\net\UploadedFile;
 use flight\Session;
+use RuntimeException;
 use Twig\Environment;
 
 class ProduitController
 {
+    private Engine $app;
     private ProduitModel $produitModel;
     private Environment $twig;
     private Session $session;
 
-    public function __construct(SimplePdo $db, Environment $twig, Session $session)
+    public function __construct(Engine $app, SimplePdo $db, Environment $twig, Session $session)
     {
+        $this->app = $app;
         $this->produitModel = new ProduitModel($db);
         $this->twig = $twig;
         $this->session = $session;
@@ -22,15 +29,304 @@ class ProduitController
 
     public function index(): void
     {
-        $produits = $this->produitModel->trouverTous();
+        $pagination = $this->produitModel->trouverPage($this->requestedPage());
+        $query = $this->app->request()->query->getData();
 
-        echo $this->twig->render(
-            'produits/index.twig',
-            [
-                'produits' => $produits,
+        if (($query['fragment'] ?? null) === '1') {
+            echo $this->twig->render('produits/_liste.twig', [
+                'pagination' => $pagination,
                 'utilisateur' => $this->session->get('utilisateur'),
-                'csrf_token' => (string) $this->session->get('security.csrf_token', ''),
-            ]
-        );
+            ]);
+            return;
+        }
+
+        $this->app->render('produits/index', [
+            'pagination' => $pagination,
+            'utilisateur' => $this->session->get('utilisateur'),
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
+    public function ajouterForm(): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $this->rendreFormulaire(null, $utilisateur);
+    }
+
+    public function ajouter(): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken($input)) {
+            $this->app->halt(403, 'Jeton de sécurité invalide');
+            return;
+        }
+        $produit = $this->validerProduit($input, null);
+        if (is_string($produit)) {
+            $this->rendreFormulaire(null, $utilisateur, $input, $produit, 422);
+            return;
+        }
+
+        try {
+            $produit['image'] = $this->enregistrerImage(null);
+        } catch (RuntimeException $exception) {
+            $this->rendreFormulaire(null, $utilisateur, $input, $exception->getMessage(), 422);
+            return;
+        }
+
+        $this->produitModel->creer($produit);
+        $this->app->redirect('/produits');
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function modifierForm($id): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $produit = $this->produitModel->trouverParId((int) $id);
+        if ($produit === null) {
+            $this->app->halt(404, 'Produit introuvable');
+            return;
+        }
+
+        $this->rendreFormulaire($produit, $utilisateur);
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function modifier($id): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $productId = (int) $id;
+        $existant = $this->produitModel->trouverParId($productId);
+        if ($existant === null) {
+            $this->app->halt(404, 'Produit introuvable');
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken($input)) {
+            $this->app->halt(403, 'Jeton de sécurité invalide');
+            return;
+        }
+        $produit = $this->validerProduit($input, $existant);
+        if (is_string($produit)) {
+            $this->rendreFormulaire($existant, $utilisateur, $input, $produit, 422);
+            return;
+        }
+
+        try {
+            $produit['image'] = $this->enregistrerImage($existant['image']);
+        } catch (RuntimeException $exception) {
+            $this->rendreFormulaire($existant, $utilisateur, $input, $exception->getMessage(), 422);
+            return;
+        }
+
+        $this->produitModel->modifier($productId, $produit);
+        $this->app->redirect('/produits');
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie_id:int|null}|null $existant
+     * @return array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int}|string
+     */
+    private function validerProduit(array $input, ?array $existant): array|string
+    {
+        $nom = isset($input['nom']) && is_string($input['nom']) ? trim($input['nom']) : '';
+        $description = isset($input['description']) && is_string($input['description'])
+            ? trim($input['description'])
+            : '';
+        $prixTexte = isset($input['prix']) && is_string($input['prix']) ? $input['prix'] : '';
+        $categorieTexte = isset($input['categorie_id']) && is_string($input['categorie_id'])
+            ? $input['categorie_id']
+            : '';
+        $disponibleTexte = isset($input['disponible']) && is_string($input['disponible'])
+            ? $input['disponible']
+            : '0';
+        $prix = filter_var($prixTexte, FILTER_VALIDATE_FLOAT);
+
+        if ($nom === '' || strlen($nom) > 160) {
+            return 'Le nom du produit est obligatoire (160 caractères maximum).';
+        }
+        if ($prix === false || !is_finite((float) $prix) || (float) $prix < 0) {
+            return 'Saisissez un prix valide et positif ou nul.';
+        }
+        if (!in_array($disponibleTexte, ['0', '1'], true)) {
+            return 'La disponibilité du produit est invalide.';
+        }
+
+        $categorieId = null;
+        if ($categorieTexte !== '') {
+            $validatedCategory = filter_var($categorieTexte, FILTER_VALIDATE_INT);
+            if ($validatedCategory === false || !$this->produitModel->categorieExiste($validatedCategory)) {
+                return 'Sélectionnez une catégorie valide.';
+            }
+            $categorieId = $validatedCategory;
+        }
+
+        return [
+            'nom' => $nom,
+            'description' => $description,
+            'prix' => (float) $prix,
+            'categorie_id' => $categorieId,
+            'image' => $existant['image'] ?? null,
+            'disponible' => (int) $disponibleTexte,
+        ];
+    }
+
+    /**
+     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie_id:int|null}|null $produit
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $utilisateur
+     */
+    private function rendreFormulaire(
+        ?array $produit,
+        array $utilisateur,
+        array $input = [],
+        ?string $erreur = null,
+        int $status = 200
+    ): void {
+        $this->app->response()->status($status);
+        $this->app->render('produits/formulaire', [
+            'produit' => $produit,
+            'form' => [
+                'nom' => $this->inputString($input, 'nom', $produit['nom'] ?? ''),
+                'description' => $this->inputString($input, 'description', $produit['description'] ?? ''),
+                'prix' => $this->inputString($input, 'prix', (string) ($produit['prix'] ?? '')),
+                'categorie_id' => $this->inputString($input, 'categorie_id', (string) ($produit['categorie_id'] ?? '')),
+                'disponible' => $this->inputString($input, 'disponible', (string) ($produit['disponible'] ?? 1)),
+            ],
+            'categories' => $this->produitModel->trouverCategories(),
+            'erreur' => $erreur,
+            'utilisateur' => $utilisateur,
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
+    private function enregistrerImage(?string $imageExistante): ?string
+    {
+        $files = $this->app->request()->getUploadedFiles();
+        $image = $files['image'] ?? null;
+        if ($image === null) {
+            return $imageExistante;
+        }
+        if (!$image instanceof UploadedFile) {
+            throw new RuntimeException('Le fichier image fourni est invalide.');
+        }
+        if ($image->getError() === UPLOAD_ERR_NO_FILE) {
+            return $imageExistante;
+        }
+        if ($image->getError() !== UPLOAD_ERR_OK || $image->getSize() > 2 * 1024 * 1024) {
+            throw new RuntimeException('L’image doit faire 2 Mo maximum.');
+        }
+
+        $temporaire = $image->getTempName();
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($temporaire);
+        $extensions = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+        $dimensions = @getimagesize($temporaire);
+        if (!is_string($mime)
+            || !isset($extensions[$mime])
+            || $dimensions === false
+            || $dimensions[0] > 6000
+            || $dimensions[1] > 6000
+            || $dimensions[0] * $dimensions[1] > 20000000
+        ) {
+            throw new RuntimeException('Formats acceptés : JPEG, PNG ou WebP, jusqu’à 20 mégapixels.');
+        }
+
+        $directory = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public'
+            . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR . 'produits';
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new RuntimeException('Le dossier de stockage des images ne peut pas être créé.');
+        }
+
+        $nomFichier = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+        if (!move_uploaded_file($temporaire, $directory . DIRECTORY_SEPARATOR . $nomFichier)) {
+            throw new RuntimeException('L’image n’a pas pu être enregistrée.');
+        }
+
+        return 'produits/' . $nomFichier;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function autoriserGestion(): ?array
+    {
+        $utilisateur = $this->session->get('utilisateur');
+        if (!is_array($utilisateur)) {
+            $this->app->redirect('/login');
+            return null;
+        }
+        if (!in_array($utilisateur['role'] ?? null, ['admin', 'gestionnaire'], true)) {
+            $this->app->halt(403, 'Accès interdit');
+            return null;
+        }
+
+        return $utilisateur;
+    }
+
+    private function requestedPage(): int
+    {
+        $query = $this->app->request()->query->getData();
+        $page = filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT);
+
+        return $page !== false ? max(1, $page) : 1;
+    }
+
+    private function csrfToken(): string
+    {
+        $token = $this->session->get('security.csrf_token');
+        if (!is_string($token) || $token === '') {
+            $token = bin2hex(random_bytes(32));
+            $this->session->set('security.csrf_token', $token);
+        }
+
+        return $token;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function hasValidCsrfToken(array $input): bool
+    {
+        $submitted = $input['csrf_token'] ?? null;
+        $stored = $this->session->get('security.csrf_token');
+
+        return is_string($submitted)
+            && is_string($stored)
+            && $submitted !== ''
+            && $stored !== ''
+            && hash_equals($stored, $submitted);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function inputString(array $input, string $key, string $fallback): string
+    {
+        return isset($input[$key]) && is_string($input[$key]) ? $input[$key] : $fallback;
     }
 }

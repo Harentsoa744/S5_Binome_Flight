@@ -38,6 +38,7 @@ class SecurityController
             'csrf_token' => $this->csrfToken(),
             'flash' => $flash,
             'email' => $flash['email'] ?? '',
+            'utilisateur' => null,
         ]);
     }
 
@@ -54,6 +55,7 @@ class SecurityController
             'flash' => $flash,
             'nom' => $flash['nom'] ?? '',
             'email' => $flash['email'] ?? '',
+            'utilisateur' => null,
         ]);
     }
 

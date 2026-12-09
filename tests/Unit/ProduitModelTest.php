@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Model\ProduitModel;
+use flight\database\SimplePdo;
+use PHPUnit\Framework\TestCase;
+
+class ProduitModelTest extends TestCase
+{
+    private SimplePdo $db;
+    private ProduitModel $model;
+
+    protected function setUp(): void
+    {
+        $this->db = new SimplePdo('sqlite::memory:');
+        $this->db->query(
+            'CREATE TABLE categories (id INTEGER PRIMARY KEY, nom TEXT NOT NULL)'
+        );
+        $this->db->query(
+            'CREATE TABLE produits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nom TEXT NOT NULL,
+                description TEXT NULL,
+                prix REAL NOT NULL,
+                categorie_id INTEGER NULL,
+                image TEXT NULL,
+                disponible INTEGER NOT NULL
+            )'
+        );
+        $this->db->query("INSERT INTO categories (id, nom) VALUES (1, 'Plats')");
+        $this->model = new ProduitModel($this->db);
+    }
+
+    public function testPaginationReturnsImagesAndClampsOutOfRangePages(): void
+    {
+        for ($id = 1; $id <= 3; $id++) {
+            $stmt = $this->db->prepare(
+                'INSERT INTO produits (nom, prix, categorie_id, image, disponible)
+                 VALUES (:nom, 1000, 1, :image, 1)'
+            );
+            $stmt->execute([':nom' => 'Produit ' . $id, ':image' => 'produits/' . $id . '.jpg']);
+        }
+
+        $page = $this->model->trouverPage(99, 2);
+
+        self::assertSame(3, $page['total']);
+        self::assertSame(2, $page['page']);
+        self::assertSame(2, $page['pages']);
+        self::assertCount(1, $page['produits']);
+        self::assertSame('produits/3.jpg', $page['produits'][0]['image']);
+    }
+
+    public function testCreateAndUpdatePersistProductImage(): void
+    {
+        $this->model->creer([
+            'nom' => 'Ravitoto',
+            'description' => 'Plat traditionnel',
+            'prix' => 12000.0,
+            'categorie_id' => 1,
+            'image' => 'produits/ravitoto.jpg',
+            'disponible' => 1,
+        ]);
+        $produit = $this->model->trouverParId(1);
+        self::assertNotNull($produit);
+        self::assertSame('produits/ravitoto.jpg', $produit['image']);
+
+        $this->model->modifier(1, [
+            'nom' => 'Ravitoto spécial',
+            'description' => 'Avec accompagnement',
+            'prix' => 14000.0,
+            'categorie_id' => 1,
+            'image' => 'produits/ravitoto-special.jpg',
+            'disponible' => 0,
+        ]);
+
+        $produitModifie = $this->model->trouverParId(1);
+        self::assertNotNull($produitModifie);
+        self::assertSame('produits/ravitoto-special.jpg', $produitModifie['image']);
+        self::assertSame('Ravitoto spécial', $produitModifie['nom']);
+    }
+}

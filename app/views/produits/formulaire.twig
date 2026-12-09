@@ -1,0 +1,69 @@
+{% extends 'layout.twig' %}
+
+{% block title %}{% if produit %}Modifier{% else %}Ajouter{% endif %} un produit — Tia Tsaky{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4">{% if produit %}Modifier le produit{% else %}Ajouter un produit{% endif %}</h1>
+                {% if erreur %}
+                    <div class="alert alert-danger" role="alert">{{ erreur }}</div>
+                {% endif %}
+                <form action="{% if produit %}{{ base_url }}produits/{{ produit.id }}/modifier{% else %}{{ base_url }}produits/ajouter{% endif %}"
+                      method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-3">
+                        <label for="nom" class="form-label">Nom</label>
+                        <input id="nom" name="nom" class="form-control" maxlength="160" required value="{{ form.nom }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea id="description" name="description" class="form-control" rows="3">{{ form.description }}</textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="prix" class="form-label">Prix (Ar)</label>
+                            <input id="prix" name="prix" type="number" min="0" step="0.01"
+                                   class="form-control" required value="{{ form.prix }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="categorie_id" class="form-label">Catégorie</label>
+                            <select id="categorie_id" name="categorie_id" class="form-select">
+                                <option value="">Sans catégorie</option>
+                                {% for categorie in categories %}
+                                    <option value="{{ categorie.id }}"
+                                            {% if form.categorie_id == categorie.id %}selected{% endif %}>
+                                        {{ categorie.nom }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="image" class="form-label">Image (JPEG, PNG ou WebP, 2 Mo maximum)</label>
+                        <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+                               class="form-control">
+                        {% if produit and produit.image %}
+                            <img src="{{ base_url }}images/{{ produit.image }}" alt="{{ produit.nom }}"
+                                 class="form-preview mt-3">
+                            <div class="form-text">Laissez vide pour conserver l’image actuelle.</div>
+                        {% endif %}
+                    </div>
+                    <div class="form-check mb-4">
+                        <input type="hidden" name="disponible" value="0">
+                        <input id="disponible" name="disponible" type="checkbox" value="1"
+                               class="form-check-input" {% if form.disponible == '1' %}checked{% endif %}>
+                        <label for="disponible" class="form-check-label">Disponible</label>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primaire">Enregistrer</button>
+                        <a href="{{ base_url }}produits" class="btn btn-outline-secondary">Annuler</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

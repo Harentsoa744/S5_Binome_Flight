@@ -18,3 +18,14 @@ Ces comptes sont réservés au développement local :
 | Gestionnaire | `gestionnaire@flight.test` | `GestionDemo!2026` |
 | Commercial | `commercial@flight.test` | `CommercialDemo!2026` |
 | Utilisateur | `utilisateur@flight.test` | `UserDemo!2026` |
+
+### Catalogue et accès par rôle
+
+Après la création des tables, appliquez les migrations avec `php runway migrate`.
+La migration ajoute la colonne d’image aux produits. La liste est paginée en AJAX;
+les images téléversées doivent être au format JPEG, PNG ou WebP, faire 2 Mo maximum,
+et le dossier `public/images/produits` doit être accessible en écriture par PHP.
+
+Les gestionnaires et les administrateurs peuvent ajouter et modifier les produits.
+Seuls les administrateurs ont accès à `/admin/utilisateurs` et peuvent modifier les
+rôles des comptes. Les liens correspondants sont affichés selon le rôle connecté.

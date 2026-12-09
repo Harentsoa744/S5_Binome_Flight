@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS produits (
     prix REAL NOT NULL CHECK(prix >= 0),
     categorie_id INTEGER,
     disponible INTEGER NOT NULL DEFAULT 1,
+    image TEXT NULL,
     FOREIGN KEY (categorie_id)
         REFERENCES categories(id)
 );

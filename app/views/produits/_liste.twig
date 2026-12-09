@@ -1,0 +1,56 @@
+{% if pagination.produits is empty %}
+    <div class="alert alert-info text-center">Aucun produit disponible pour le moment.</div>
+{% else %}
+    <div class="row g-4">
+        {% for produit in pagination.produits %}
+            <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                <article class="card produit-card h-100 shadow-sm">
+                    {% if produit.image %}
+                        <img src="{{ base_url }}images/{{ produit.image }}" class="card-img-top produit-image"
+                             alt="{{ produit.nom }}" loading="lazy">
+                    {% else %}
+                        <div class="produit-image image-placeholder" aria-label="Aucune image">
+                            <span>Aucune image</span>
+                        </div>
+                    {% endif %}
+                    <div class="card-body d-flex flex-column">
+                        {% if produit.categorie %}
+                            <span class="badge text-bg-secondary align-self-start mb-2">{{ produit.categorie }}</span>
+                        {% endif %}
+                        <h2 class="h5 card-title">{{ produit.nom }}</h2>
+                        {% if produit.description %}
+                            <p class="card-text text-muted">{{ produit.description }}</p>
+                        {% endif %}
+                        <div class="mt-auto">
+                            <p class="prix mb-2">{{ produit.prix|number_format(0, ',', ' ') }} Ar</p>
+                            {% if produit.disponible == 1 %}
+                                <span class="badge text-bg-success">Disponible</span>
+                            {% else %}
+                                <span class="badge text-bg-danger">Indisponible</span>
+                            {% endif %}
+                            {% if utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
+                                <a href="{{ base_url }}produits/{{ produit.id }}/modifier"
+                                   class="btn btn-outline-dark btn-sm w-100 mt-3">Modifier</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </article>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% if pagination.pages > 1 %}
+    <nav class="mt-4" aria-label="Pagination des produits">
+        <ul class="pagination justify-content-center">
+            {% for page in 1..pagination.pages %}
+                <li class="page-item{% if page == pagination.page %} active{% endif %}">
+                    <a class="page-link" href="{{ base_url }}produits?page={{ page }}"
+                       data-page="{{ page }}" aria-current="{% if page == pagination.page %}page{% else %}false{% endif %}">
+                        {{ page }}
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </nav>
+{% endif %}

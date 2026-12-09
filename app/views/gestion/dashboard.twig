@@ -1,0 +1,18 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Espace de gestion — Tia Tsaky{% endblock %}
+
+{% block body %}
+<div class="page-heading mb-4">
+    <h1>Espace de gestion</h1>
+    <p class="text-muted">Gérez le catalogue des produits.</p>
+</div>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5">Catalogue</h2>
+        <p>Ajoutez un produit ou mettez à jour les informations du menu.</p>
+        <a href="{{ base_url }}produits" class="btn btn-outline-dark">Voir le catalogue</a>
+        <a href="{{ base_url }}produits/ajouter" class="btn btn-primaire">Ajouter un produit</a>
+    </div>
+</div>
+{% endblock %}

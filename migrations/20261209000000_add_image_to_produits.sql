@@ -1,0 +1,1 @@
+ALTER TABLE produits ADD COLUMN image TEXT NULL;

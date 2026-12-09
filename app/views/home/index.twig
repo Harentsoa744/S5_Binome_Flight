@@ -1,55 +1,19 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends 'layout.twig' %}
 
-    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
-    <link rel="stylesheet" href="/css/theme.css">
+{% block title %}Accueil — Tia Tsaky{% endblock %}
 
-    <title>Accueil</title>
-</head>
-
-<body>
-
-    <nav class="navbar bg-primaire text-white px-4 py-3">
-        <h2>Mon application</h2>
-
-        {% if utilisateur %}
-            <form action="/logout" method="post" class="d-inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-light">Déconnexion</button>
-            </form>
-        {% else %}
-            <a href="/login" class="btn btn-light">Se connecter</a>
-        {% endif %}
-    </nav>
-
-    <div class="container mt-5">
-
-        <div class="card shadow p-4">
-
-            {% if utilisateur %}
-                <h1>Bienvenue {{ utilisateur.nom }} !</h1>
-
-                <p>
-                    Vous êtes connecté avec l'adresse :
-                    <strong>{{ utilisateur.email }}</strong>
-                </p>
-
-                <p>
-                    Votre rôle :
-                    <strong>{{ utilisateur.role }}</strong>
-                </p>
-            {% else %}
-                <h1>Bienvenue</h1>
-                <p>Connectez-vous pour accéder à votre compte.</p>
-            {% endif %}
-
-        </div>
-
-    </div>
-
-</body>
-</html>
-```
+{% block body %}
+<section class="home-hero text-center py-5">
+    <img src="{{ base_url }}images/tia_tsaky.svg" alt="Tia Tsaky" class="home-logo mb-4">
+    {% if utilisateur %}
+        <h1>Bienvenue {{ utilisateur.nom }} !</h1>
+        <p class="lead">Heureux de vous retrouver dans votre espace.</p>
+        <p class="text-muted">Connecté en tant que {{ utilisateur.role }}.</p>
+        <a href="{{ base_url }}produits" class="btn btn-primaire">Découvrir les produits</a>
+    {% else %}
+        <h1>Bienvenue chez Tia Tsaky</h1>
+        <p class="lead">Découvrez nos plats, boissons et spécialités.</p>
+        <a href="{{ base_url }}produits" class="btn btn-primaire">Voir les produits</a>
+    {% endif %}
+</section>
+{% endblock %}

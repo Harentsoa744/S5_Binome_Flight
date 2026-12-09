@@ -7,6 +7,7 @@ namespace App\Model;
 use App\Utils\Config;
 use App\Utils\DatabaseFactory;
 use PDO;
+use RuntimeException;
 
 class UtilisateurModel
 {
@@ -126,5 +127,27 @@ class UtilisateurModel
     public function emailExiste(string $email): bool
     {
         return $this->trouverParEmail($email) !== null;
+    }
+
+    /**
+     * @return list<array{id:int,nom:string,email:string,role:string,date_creation:string}>
+     */
+    public function trouverTous(): array
+    {
+        $stmt = $this->db->query(
+            'SELECT id, nom, email, role, date_creation FROM utilisateurs ORDER BY nom, email'
+        );
+        if ($stmt === false) {
+            throw new RuntimeException('Impossible de charger les utilisateurs.');
+        }
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function modifierRole(int $id, string $role): bool
+    {
+        $stmt = $this->db->prepare('UPDATE utilisateurs SET role = :role WHERE id = :id');
+
+        return $stmt->execute([':id' => $id, ':role' => $role]);
     }
 }

@@ -1,82 +1,32 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends 'layout.twig' %}
 
-    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css">
-    <link rel="stylesheet" href="/css/theme.css">
+{% block title %}Connexion — Tia Tsaky{% endblock %}
 
-    <title>Connexion</title>
-</head>
-
-<body style="height: 90vh;">
-
-    <h1 class="bg-primaire col-12 py-3 text-white ps-3 shadow">
-        Connexion
-    </h1>
-
-    <div class="container d-flex justify-content-center h-100">
-
-        <div class="login-section col-md-4 mx-auto my-auto
-                    border border-3 rounded-3 py-5 bg-light shadow">
-
-            <div class="col-md-11 mx-auto px-2 py-2">
-
-                <form id="formLogin" action="/login" method="post">
-
+{% block body %}
+<div class="row justify-content-center align-items-center py-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4">Connexion</h1>
+                <form id="formLogin" action="{{ base_url }}login" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
                     {% if flash %}
                         <div class="alert alert-{{ flash.type }}" role="alert" aria-live="polite">
                             {{ flash.message }}
                         </div>
                     {% endif %}
-
-                    <label for="email" class="col-md-12 fw-bold">
-                        Votre email :
-                    </label>
-
-                    <input type="email" name="email" id="email"
-                           value="{{ email }}"
-                           class="form-control" required>
-
-                    <br>
-
-                    <label for="password" class="col-md-12 fw-bold">
-                        Mot de passe :
-                    </label>
-
-                    <input type="password" name="password" id="password"
-                           class="form-control" required>
-
-                    <br>
-
-                    <div class="d-flex justify-content-between fs-6">
-
-                        <div>
-                            <input type="checkbox" name="rememberme" id="rememberme">
-                            <label for="rememberme">Se souvenir de moi</label>
-                        </div>
-
-                        <a href="/inscription" class="link">
-                            S'inscrire
-                        </a>
-
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Votre email</label>
+                        <input type="email" name="email" id="email" value="{{ email }}" class="form-control" required>
                     </div>
-
-                    <br>
-
-                    <button type="submit" id="btnLogin"
-                            class="btn btn-primaire w-100">
-                        Se connecter
-                    </button>
-
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Mot de passe</label>
+                        <input type="password" name="password" id="password" class="form-control" required>
+                    </div>
+                    <button type="submit" id="btnLogin" class="btn btn-primaire w-100">Se connecter</button>
                 </form>
-
             </div>
         </div>
     </div>
-
-</body>
-</html>
+</div>
+{% endblock %}
