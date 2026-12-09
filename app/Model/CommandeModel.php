@@ -8,6 +8,8 @@ use flight\database\SimplePdo;
 use PDO;
 use RuntimeException;
 use App\Utils\Periode;
+use DateTimeImmutable;
+use DateTimeZone;
 
 class CommandeModel
 {
@@ -165,10 +167,9 @@ class CommandeModel
             $conditions[] = 'o.status = :statut';
             $params[':statut'] = $statut;
         }
-                // APRÈS
         if ($debut !== null && $fin !== null) {
             $b = Periode::bornes($debut, $fin);
-            $where[] = 'o.created_at >= :debut AND o.created_at < :fin';
+            $conditions[] = 'o.created_at >= :debut AND o.created_at < :fin';
             $params[':debut'] = $b['debut'];
             $params[':fin'] = $b['fin'];
         }
@@ -198,6 +199,93 @@ class CommandeModel
         $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @return array{
+     *   dujour:int,
+     *   en_attente:int,
+     *   chiffre_affaires:float,
+     *   commandes_periode:int,
+     *   serie:list<array{jour:string,commandes:int,chiffre_affaires:float}>
+     * }
+     */
+    public function statistiquesTableauBord(
+        string $debutUtc,
+        string $finUtc,
+        string $jourDebutUtc,
+        string $jourFinUtc,
+        string $debutLocal,
+        string $finLocal
+    ): array {
+        $periodeStatement = $this->db->prepare(
+            "SELECT COUNT(*) AS commandes_periode,
+                    SUM(CASE WHEN status IN ('draft', 'validated') THEN 1 ELSE 0 END) AS en_attente,
+                    SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
+             FROM orders
+             WHERE created_at >= :debut AND created_at < :fin"
+        );
+        $periodeStatement->execute([
+            ':debut' => $debutUtc,
+            ':fin' => $finUtc,
+        ]);
+        $periode = $periodeStatement->fetch(PDO::FETCH_ASSOC);
+
+        $jourStatement = $this->db->prepare(
+            'SELECT COUNT(*) AS dujour
+             FROM orders
+             WHERE created_at >= :debut AND created_at < :fin'
+        );
+        $jourStatement->execute([
+            ':debut' => $jourDebutUtc,
+            ':fin' => $jourFinUtc,
+        ]);
+        $dujour = (int) $jourStatement->fetchColumn();
+
+        $serieStatement = $this->db->prepare(
+            "SELECT date(created_at, '+3 hours') AS jour,
+                    COUNT(*) AS commandes,
+                    SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
+             FROM orders
+             WHERE created_at >= :debut AND created_at < :fin
+             GROUP BY date(created_at, '+3 hours')
+             ORDER BY jour ASC"
+        );
+        $serieStatement->execute([
+            ':debut' => $debutUtc,
+            ':fin' => $finUtc,
+        ]);
+
+        $valeurs = [];
+        foreach ($serieStatement->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            $valeurs[(string) $ligne['jour']] = [
+                'commandes' => (int) $ligne['commandes'],
+                'chiffre_affaires' => (float) $ligne['chiffre_affaires'],
+            ];
+        }
+
+        $serie = [];
+        $tz = new DateTimeZone('Indian/Antananarivo');
+        $courant = DateTimeImmutable::createFromFormat('!Y-m-d', $debutLocal, $tz);
+        $finDate = DateTimeImmutable::createFromFormat('!Y-m-d', $finLocal, $tz);
+        if ($courant !== false && $finDate !== false) {
+            for ($jour = $courant; $jour <= $finDate; $jour = $jour->modify('+1 day')) {
+                $cle = $jour->format('Y-m-d');
+                $serie[] = [
+                    'jour' => $cle,
+                    'commandes' => $valeurs[$cle]['commandes'] ?? 0,
+                    'chiffre_affaires' => $valeurs[$cle]['chiffre_affaires'] ?? 0.0,
+                ];
+            }
+        }
+
+        return [
+            'dujour' => $dujour,
+            'en_attente' => (int) ($periode['en_attente'] ?? 0),
+            'chiffre_affaires' => (float) ($periode['chiffre_affaires'] ?? 0),
+            'commandes_periode' => (int) ($periode['commandes_periode'] ?? 0),
+            'serie' => $serie,
+        ];
     }
 
     /**

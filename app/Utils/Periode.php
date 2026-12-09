@@ -11,7 +11,10 @@ final class Periode
 {
     private const FUSEAU = 'Indian/Antananarivo';
 
-    /** Bornes SQL (UTC) d'une plage de jours locaux, fin incluse. @return array{debut:string,fin:string} */
+    /**
+     * Bornes SQL (UTC) d'une plage de jours locaux, fin exclue.
+     * @return array{debut:string,fin:string}
+     */
     public static function bornes(string $debutLocal, string $finLocal): array
     {
         $tz = new DateTimeZone(self::FUSEAU);

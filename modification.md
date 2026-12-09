@@ -78,3 +78,18 @@ PHPUnit : 23 tests, 110 assertions, tous verts. PHPStan niveau 8 : aucune erreur
 - scripts/volumetrie_nettoyage.sql
 - README.md
 - modification.md
+
+## Étape 6 — Tableau de bord
+
+Le tableau de bord `/gestion` affiche les commandes du jour, les commandes en attente,
+le chiffre d'affaires des commandes livrées sur la période sélectionnée et une série
+quotidienne. Le graphique en barres est adapté à l'évolution temporelle du chiffre
+d'affaires. Les indicateurs et les cinq commandes récentes utilisent les mêmes bornes
+de période que la requête principale des commandes.
+
+Fichiers principaux :
+- app/Controller/CommandeController.php
+- app/Model/CommandeModel.php
+- app/views/gestion/dashboard.twig
+- public/js/dashboard.js
+- tests/Unit/CommandeModelTest.php

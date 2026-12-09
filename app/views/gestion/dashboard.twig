@@ -1,19 +1,115 @@
 {% extends 'layout.twig' %}
 
-{% block title %}Espace de gestion — Tia Tsaky{% endblock %}
+{% block title %}Tableau de bord — Tia Tsaky{% endblock %}
 
 {% block body %}
-<div class="page-heading mb-4">
-    <h1>Espace de gestion</h1>
-    <p class="text-muted">Gérez le catalogue des produits.</p>
-</div>
-<div class="card shadow-sm">
-    <div class="card-body">
-        <h2 class="h5">Catalogue</h2>
-        <p>Ajoutez des produits, modifiez-les et choisissez ceux qui sont visibles au catalogue.</p>
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1>Tableau de bord</h1>
+        <p class="text-muted mb-0">Activité des commandes et gestion du catalogue.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
         <a href="{{ base_url }}produits" class="btn btn-outline-dark">Voir le catalogue</a>
-        <a href="{{ base_url }}gestion/produits" class="btn btn-outline-primary">Gérer les disponibilités</a>
-        <a href="{{ base_url }}produits/ajouter" class="btn btn-primaire">Ajouter un produit</a>
+        <a href="{{ base_url }}gestion/produits" class="btn btn-outline-primary">Gérer les produits</a>
     </div>
 </div>
+
+<form method="get" action="{{ base_url }}gestion" class="row g-2 align-items-end mb-4" id="periode-dashboard">
+    <div class="col-12 col-md-3">
+        <label for="periode" class="form-label">Période</label>
+        <select id="periode" name="periode" class="form-select" aria-label="Sélectionner une période">
+            <option value="jour"{% if periode.choix == 'jour' %} selected{% endif %}>Aujourd'hui</option>
+            <option value="7j"{% if periode.choix == '7j' %} selected{% endif %}>7 derniers jours</option>
+            <option value="30j"{% if periode.choix == '30j' %} selected{% endif %}>30 derniers jours</option>
+            <option value="mois"{% if periode.choix == 'mois' %} selected{% endif %}>Ce mois-ci</option>
+            <option value="perso"{% if periode.choix == 'perso' %} selected{% endif %}>Personnalisée</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-3">
+        <label for="debut" class="form-label">Du</label>
+        <input type="date" id="debut" name="debut" class="form-control" value="{{ periode.debut_local }}">
+    </div>
+    <div class="col-12 col-md-3">
+        <label for="fin" class="form-label">Au</label>
+        <input type="date" id="fin" name="fin" class="form-control" value="{{ periode.fin_local }}">
+    </div>
+    <div class="col-12 col-md-3 d-grid">
+        <button type="submit" class="btn btn-primaire">Afficher</button>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Commandes du jour</div>
+                <div class="fs-2 fw-semibold">{{ statistiques.dujour }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Chiffre d'affaires livrées</div>
+                <div class="fs-2 fw-semibold">{{ statistiques.chiffre_affaires|number_format(0, ',', ' ') }} Ar</div>
+                <small class="text-muted">Sur la période sélectionnée</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Commandes en attente</div>
+                <div class="fs-2 fw-semibold">{{ statistiques.en_attente }}</div>
+                <small class="text-muted">Brouillons et commandes validées</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+            <h2 class="h5 mb-0">Chiffre d'affaires quotidien</h2>
+            <small class="text-muted">Barres adaptées à l'évolution journalière du chiffre d'affaires.</small>
+        </div>
+        {% set labels = [] %}
+        {% set valeurs = [] %}
+        {% for point in statistiques.serie %}
+            {% set labels = labels|merge([point.jour|date('d/m')]) %}
+            {% set valeurs = valeurs|merge([point.chiffre_affaires]) %}
+        {% endfor %}
+        <canvas id="graphique-ca" height="260" aria-label="Graphique du chiffre d'affaires quotidien"
+                data-labels="{{ labels|join('|') }}" data-valeurs="{{ valeurs|join('|') }}"></canvas>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Commandes récentes</h2>
+        <a href="{{ base_url }}commandes" class="btn btn-sm btn-outline-primary">Voir toutes les commandes</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Statut</th><th>Total</th></tr></thead>
+            <tbody>
+                {% for commande in commandes %}
+                    <tr>
+                        <td>#{{ commande.id }}</td>
+                        <td>{{ commande.customer_name }}</td>
+                        <td>{{ commande.created_at }}</td>
+                        <td>{% if commande.status == 'draft' %}Brouillon{% elseif commande.status == 'validated' %}Validée{% elseif commande.status == 'delivered' %}Livrée{% else %}Annulée{% endif %}</td>
+                        <td>{{ commande.total|number_format(0, ',', ' ') }} Ar</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">Aucune commande sur cette période.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_url }}js/dashboard.js" defer></script>
 {% endblock %}

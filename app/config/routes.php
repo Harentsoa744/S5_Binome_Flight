@@ -21,7 +21,7 @@ use flight\Engine;
 use flight\Session;
 use flight\net\Router;
 
-$router->group('', function (Router $router) use ($config, $app, $session) {
+$router->group('', function (Router $router) use ($config) {
     $router->get('/', [SecurityController::class, 'loginForm']);
     $router->get('/login', [SecurityController::class, 'loginForm']);
     $router->get('/home', [HomeController::class, 'index']);
@@ -53,17 +53,7 @@ $router->group('', function (Router $router) use ($config, $app, $session) {
     $router->post('/admin/utilisateurs/@id:[0-9]+/role', [AdminController::class, 'modifierRole']);
     $router->get('/gestion/produits', [ProduitController::class, 'gestionProduits']);
     $router->post('/gestion/produits/@id:[0-9]+/disponibilite', [ProduitController::class, 'changerDisponibilite']);
-    $router->get('/gestion', function () use ($app, $session) {
-        $utilisateur = verifierAcces($app, $session, ['admin', 'gestionnaire']);
-        if ($utilisateur === null) {
-            return;
-        }
-
-        $app->render('gestion/dashboard', [
-            'utilisateur' => $utilisateur,
-            'csrf_token' => (string) $session->get('security.csrf_token', ''),
-        ]);
-    });
+    $router->get('/gestion', [CommandeController::class, 'dashboard']);
     
 
     // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.

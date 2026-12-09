@@ -8,6 +8,7 @@ use App\Model\CommandeModel;
 use flight\database\SimplePdo;
 use flight\Engine;
 use flight\Session;
+use App\Utils\Periode;
 
 class CommandeController
 {
@@ -147,6 +148,48 @@ class CommandeController
 
         $this->session->delete('panier');
         $this->app->redirect('/commandes/' . $commandeId);
+    }
+
+    public function dashboard(): void
+    {
+        $utilisateur = $this->session->get('utilisateur');
+        if (!is_array($utilisateur)
+            || !in_array($utilisateur['role'] ?? null, ['admin', 'gestionnaire'], true)
+        ) {
+            if (!is_array($utilisateur)) {
+                $this->app->redirect('/login');
+            } else {
+                $this->app->halt(403, 'Accès interdit');
+            }
+            return;
+        }
+
+        $periode = Periode::depuisRequete($this->app->request()->query->getData());
+        $statistiques = $this->commandeModel->statistiquesTableauBord(
+            $periode['debut'],
+            $periode['fin'],
+            $periode['jour_debut'],
+            $periode['jour_fin'],
+            $periode['debut_local'],
+            $periode['fin_local']
+        );
+        $commandes = $this->commandeModel->rechercher(
+            null,
+            '',
+            null,
+            $periode['debut_local'],
+            $periode['fin_local'],
+            'id',
+            'desc'
+        );
+
+        $this->app->render('gestion/dashboard', [
+            'utilisateur' => $utilisateur,
+            'csrf_token' => $this->csrfToken(),
+            'periode' => $periode,
+            'statistiques' => $statistiques,
+            'commandes' => array_slice($commandes, 0, 5),
+        ]);
     }
 
     public function index(): void

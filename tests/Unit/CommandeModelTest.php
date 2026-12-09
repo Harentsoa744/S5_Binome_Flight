@@ -131,6 +131,32 @@ class CommandeModelTest extends TestCase
         self::assertSame(11, (int) $triTotal[0]['id']);
     }
 
+    public function testTableauBordCalculeJourPeriodeAttenteEtChiffreAffaires(): void
+    {
+        $this->db->exec("INSERT INTO orders (id, customer_id, created_at, status, total) VALUES
+            (20, 1, '2026-12-09 12:00:00', 'draft', 5000),
+            (21, 1, '2026-12-09 14:00:00', 'validated', 7000),
+            (22, 2, '2026-12-09 15:00:00', 'delivered', 9000),
+            (23, 2, '2026-12-08 15:00:00', 'delivered', 3000),
+            (24, 2, '2026-12-10 15:00:00', 'cancelled', 10000)");
+
+        $stats = $this->model->statistiquesTableauBord(
+            '2026-12-08 21:00:00',
+            '2026-12-10 21:00:00',
+            '2026-12-08 21:00:00',
+            '2026-12-09 21:00:00',
+            '2026-12-09',
+            '2026-12-10'
+        );
+
+        self::assertSame(3, $stats['dujour']);
+        self::assertSame(2, $stats['en_attente']);
+        self::assertSame(9000.0, $stats['chiffre_affaires']);
+        self::assertSame(4, $stats['commandes_periode']);
+        self::assertCount(2, $stats['serie']);
+        self::assertSame(34000.0, 5000.0 + 7000.0 + 9000.0 + 3000.0 + 10000.0);
+    }
+
     public function testUnavailableProductsAreRejectedAndManagerStatusTransitionsAreRestricted(): void
     {
         try {
