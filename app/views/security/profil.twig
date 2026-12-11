@@ -1,0 +1,81 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Mon profil — Tia Tsaky{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h1 class="mb-4">Mon profil</h1>
+        {% if flash %}
+            <div class="alert alert-{{ flash.type }}" role="status" aria-live="polite">
+                {{ flash.message }}
+            </div>
+        {% endif %}
+
+        <section class="card shadow-sm mb-4" aria-labelledby="profil-title">
+            <div class="card-body p-4">
+                <h2 id="profil-title" class="h4 mb-3">Informations personnelles</h2>
+                <p class="text-muted">Rôle du compte : {{ utilisateur.role }}</p>
+                <form action="{{ base_url }}profil" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-3">
+                        <label for="nom" class="form-label">Nom</label>
+                        <input id="nom" name="nom" class="form-control{% if erreurs_profil.nom is defined %} is-invalid{% endif %}"
+                               maxlength="160" minlength="2" required value="{{ form.nom }}">
+                        {% if erreurs_profil.nom is defined %}
+                            <div class="invalid-feedback">{{ erreurs_profil.nom }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Adresse e-mail</label>
+                        <input id="email" name="email" type="email"
+                               class="form-control{% if erreurs_profil.email is defined %} is-invalid{% endif %}"
+                               maxlength="254" required value="{{ form.email }}">
+                        {% if erreurs_profil.email is defined %}
+                            <div class="invalid-feedback">{{ erreurs_profil.email }}</div>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primaire">Enregistrer le profil</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="card shadow-sm" aria-labelledby="mot-de-passe-title">
+            <div class="card-body p-4">
+                <h2 id="mot-de-passe-title" class="h4 mb-3">Changer le mot de passe</h2>
+                <form action="{{ base_url }}profil/mot-de-passe" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-3">
+                        <label for="ancien_mot_de_passe" class="form-label">Mot de passe actuel</label>
+                        <input id="ancien_mot_de_passe" name="ancien_mot_de_passe" type="password"
+                               class="form-control{% if erreurs_mot_de_passe.ancien_mot_de_passe is defined %} is-invalid{% endif %}"
+                               autocomplete="current-password" required>
+                        {% if erreurs_mot_de_passe.ancien_mot_de_passe is defined %}
+                            <div class="invalid-feedback">{{ erreurs_mot_de_passe.ancien_mot_de_passe }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="nouveau_mot_de_passe" class="form-label">Nouveau mot de passe</label>
+                        <input id="nouveau_mot_de_passe" name="nouveau_mot_de_passe" type="password"
+                               class="form-control{% if erreurs_mot_de_passe.nouveau_mot_de_passe is defined %} is-invalid{% endif %}"
+                               autocomplete="new-password" minlength="8" required>
+                        {% if erreurs_mot_de_passe.nouveau_mot_de_passe is defined %}
+                            <div class="invalid-feedback">{{ erreurs_mot_de_passe.nouveau_mot_de_passe }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmation_mot_de_passe" class="form-label">Confirmer le nouveau mot de passe</label>
+                        <input id="confirmation_mot_de_passe" name="confirmation_mot_de_passe" type="password"
+                               class="form-control{% if erreurs_mot_de_passe.confirmation_mot_de_passe is defined %} is-invalid{% endif %}"
+                               autocomplete="new-password" minlength="8" required>
+                        {% if erreurs_mot_de_passe.confirmation_mot_de_passe is defined %}
+                            <div class="invalid-feedback">{{ erreurs_mot_de_passe.confirmation_mot_de_passe }}</div>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primaire">Modifier le mot de passe</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

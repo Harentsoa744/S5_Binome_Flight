@@ -150,4 +150,46 @@ class UtilisateurModel
 
         return $stmt->execute([':id' => $id, ':role' => $role]);
     }
+    public function modifierProfil(int $id, string $nom, string $email): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE utilisateurs SET nom = :nom, email = :email WHERE id = :id'
+        );
+
+        if (!$stmt->execute([
+            ':id' => $id,
+            ':nom' => trim($nom),
+            ':email' => strtolower(trim($email)),
+        ])) {
+            return false;
+        }
+
+        return $stmt->rowCount() > 0 || $this->trouverParId($id) !== null;
+    }
+
+    public function changerMotDePasse(int $id, string $ancien, string $nouveau): bool
+    {
+        $lecture = $this->db->prepare(
+            'SELECT mot_de_passe FROM utilisateurs WHERE id = :id'
+        );
+        $lecture->execute([':id' => $id]);
+        $hashActuel = $lecture->fetchColumn();
+
+        if (!is_string($hashActuel) || !password_verify($ancien, $hashActuel)) {
+            return false;
+        }
+
+        $nouveauHash = password_hash($nouveau, PASSWORD_DEFAULT);
+        $miseAJour = $this->db->prepare(
+            'UPDATE utilisateurs
+             SET mot_de_passe = :nouveau
+             WHERE id = :id AND mot_de_passe = :ancien'
+        );
+
+        return $miseAJour->execute([
+            ':id' => $id,
+            ':nouveau' => $nouveauHash,
+            ':ancien' => $hashActuel,
+        ]) && $miseAJour->rowCount() === 1;
+    }
 }

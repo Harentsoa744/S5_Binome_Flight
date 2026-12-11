@@ -36,6 +36,9 @@ $router->group('', function (Router $router) use ($config) {
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
     $router->post('/logout', [SecurityController::class, 'logout']);
+    $router->get('/profil', [SecurityController::class, 'profil']);
+    $router->post('/profil', [SecurityController::class, 'modifierProfil']);
+    $router->post('/profil/mot-de-passe', [SecurityController::class, 'modifierMotDePasse']);
     $router->get('/panier', [CommandeController::class, 'panier']);
     $router->post('/panier/ajouter/@id:[0-9]+', [CommandeController::class, 'ajouterAuPanier']);
     $router->post('/panier/modifier/@id:[0-9]+', [CommandeController::class, 'modifierPanier']);

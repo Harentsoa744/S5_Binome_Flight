@@ -29,6 +29,7 @@
             </div>
             <div class="navbar-nav align-items-lg-center">
                 {% if utilisateur %}
+                <a class="nav-link" href="{{ base_url }}profil">Mon profil</a>
                     <span class="nav-link text-muted">{{ utilisateur.nom }}</span>
                     <form action="{{ base_url }}logout" method="post" class="d-inline">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

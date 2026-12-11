@@ -18,6 +18,7 @@ class SecurityController
 
     private const CSRF_SESSION_KEY = 'security.csrf_token';
     private const FLASH_SESSION_KEY = 'security.flash';
+    private const PROFILE_FLASH_SESSION_KEY = 'security.profile_flash';
 
     public function __construct(Engine $app, Config $config, Session $session)
     {
@@ -167,6 +168,151 @@ class SecurityController
         $this->app->redirect('/login');
     }
 
+    public function profil(): void
+    {
+        $utilisateur = $this->utilisateurConnecte();
+        if ($utilisateur === null) {
+            $this->app->redirect('/login');
+            return;
+        }
+
+        $this->rendreProfil(
+            $utilisateur,
+            ['nom' => $utilisateur['nom'], 'email' => $utilisateur['email']],
+            [],
+            [],
+            $this->consumeProfileFlash()
+        );
+    }
+
+    public function modifierProfil(): void
+    {
+        $utilisateur = $this->utilisateurConnecte();
+        if ($utilisateur === null) {
+            $this->app->redirect('/login');
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken()) {
+            $this->app->halt(403, 'Jeton de sécurité invalide');
+            return;
+        }
+        if (array_key_exists('role', $input)) {
+            $this->app->halt(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
+            return;
+        }
+
+        $nom = isset($input['nom']) && is_string($input['nom']) ? trim($input['nom']) : '';
+        $email = isset($input['email']) && is_string($input['email'])
+            ? strtolower(trim($input['email']))
+            : '';
+        $erreurs = [];
+        if (strlen($nom) < 2 || strlen($nom) > 160) {
+            $erreurs['nom'] = 'Le nom doit contenir entre 2 et 160 caractères.';
+        }
+        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $erreurs['email'] = 'Saisissez une adresse e-mail valide.';
+        }
+        if ($erreurs !== []) {
+            $this->app->response()->status(422);
+            $this->rendreProfil(
+                $utilisateur,
+                ['nom' => $nom, 'email' => $email],
+                $erreurs,
+                []
+            );
+            return;
+        }
+
+        try {
+            if (!$this->utilisateurModel->modifierProfil($utilisateur['id'], $nom, $email)) {
+                $this->app->halt(500, 'Impossible de modifier le profil.');
+                return;
+            }
+        } catch (PDOException $exception) {
+            if (!$this->estConflitEmail($exception)) {
+                throw $exception;
+            }
+
+            $this->app->response()->status(422);
+            $this->rendreProfil(
+                $utilisateur,
+                ['nom' => $nom, 'email' => $email],
+                ['email' => 'Cette adresse e-mail est déjà utilisée.'],
+                []
+            );
+            return;
+        }
+
+        $utilisateur['nom'] = $nom;
+        $utilisateur['email'] = $email;
+        $this->session->set('utilisateur', $utilisateur);
+        $this->setProfileFlash('Profil mis à jour.', 'success');
+        $this->app->redirect('/profil');
+    }
+
+    public function modifierMotDePasse(): void
+    {
+        $utilisateur = $this->utilisateurConnecte();
+        if ($utilisateur === null) {
+            $this->app->redirect('/login');
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken()) {
+            $this->app->halt(403, 'Jeton de sécurité invalide');
+            return;
+        }
+        if (array_key_exists('role', $input)) {
+            $this->app->halt(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
+            return;
+        }
+
+        $ancien = isset($input['ancien_mot_de_passe']) && is_string($input['ancien_mot_de_passe'])
+            ? $input['ancien_mot_de_passe']
+            : '';
+        $nouveau = isset($input['nouveau_mot_de_passe']) && is_string($input['nouveau_mot_de_passe'])
+            ? $input['nouveau_mot_de_passe']
+            : '';
+        $confirmation = isset($input['confirmation_mot_de_passe'])
+            && is_string($input['confirmation_mot_de_passe'])
+            ? $input['confirmation_mot_de_passe']
+            : '';
+
+        $erreursMotDePasse = [];
+        if ($ancien === '') {
+            $erreursMotDePasse['ancien_mot_de_passe'] = 'Saisissez votre mot de passe actuel.';
+        }
+        if (strlen($nouveau) < 8) {
+            $erreursMotDePasse['nouveau_mot_de_passe'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+        }
+        if ($nouveau !== $confirmation) {
+            $erreursMotDePasse['confirmation_mot_de_passe'] = 'Les mots de passe ne correspondent pas.';
+        }
+
+        if ($erreursMotDePasse === []
+            && !$this->utilisateurModel->changerMotDePasse($utilisateur['id'], $ancien, $nouveau)
+        ) {
+            $erreursMotDePasse['ancien_mot_de_passe'] = 'Le mot de passe actuel est incorrect.';
+        }
+
+        if ($erreursMotDePasse !== []) {
+            $this->app->response()->status(422);
+            $this->rendreProfil(
+                $utilisateur,
+                ['nom' => $utilisateur['nom'], 'email' => $utilisateur['email']],
+                [],
+                $erreursMotDePasse
+            );
+            return;
+        }
+
+        $this->setProfileFlash('Mot de passe modifié.', 'success');
+        $this->app->redirect('/profil');
+    }
+
     /**
      * @return array{id:int,nom:string,email:string,role:string}|null
      */
@@ -273,6 +419,61 @@ class SecurityController
             'type' => isset($flash['type']) && $flash['type'] === 'success' ? 'success' : 'danger',
             'nom' => isset($flash['nom']) && is_string($flash['nom']) ? $flash['nom'] : '',
             'email' => isset($flash['email']) && is_string($flash['email']) ? $flash['email'] : '',
+        ];
+    }
+    /**
+     * @param array{id:int,nom:string,email:string,role:string} $utilisateur
+     * @param array{nom:string,email:string} $form
+     * @param array<string,string> $erreursProfil
+     * @param array<string,string> $erreursMotDePasse
+     * @param array{message:string,type:string}|null $flash
+     */
+    private function rendreProfil(
+        array $utilisateur,
+        array $form,
+        array $erreursProfil,
+        array $erreursMotDePasse,
+        ?array $flash = null
+    ): void {
+        $this->app->render('security/profil', [
+            'utilisateur' => $utilisateur,
+            'form' => $form,
+            'erreurs_profil' => $erreursProfil,
+            'erreurs_mot_de_passe' => $erreursMotDePasse,
+            'flash' => $flash,
+            'csrf_token' => $this->csrfToken(),
+        ]);
+    }
+
+    private function estConflitEmail(PDOException $exception): bool
+    {
+        return strpos($exception->getMessage(), 'UNIQUE constraint failed') !== false
+            || strpos($exception->getMessage(), 'Duplicate entry') !== false
+            || in_array((string) $exception->getCode(), ['23000', '23505'], true);
+    }
+
+    private function setProfileFlash(string $message, string $type): void
+    {
+        $this->session->set(self::PROFILE_FLASH_SESSION_KEY, [
+            'message' => $message,
+            'type' => $type,
+        ]);
+    }
+
+    /**
+     * @return array{message:string,type:string}|null
+     */
+    private function consumeProfileFlash(): ?array
+    {
+        $flash = $this->session->get(self::PROFILE_FLASH_SESSION_KEY);
+        $this->session->delete(self::PROFILE_FLASH_SESSION_KEY);
+        if (!is_array($flash) || !isset($flash['message']) || !is_string($flash['message'])) {
+            return null;
+        }
+
+        return [
+            'message' => $flash['message'],
+            'type' => isset($flash['type']) && $flash['type'] === 'success' ? 'success' : 'danger',
         ];
     }
 }
