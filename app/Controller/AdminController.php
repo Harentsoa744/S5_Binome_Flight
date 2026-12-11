@@ -46,7 +46,6 @@ class AdminController
             'utilisateur' => $utilisateur,
             'utilisateurs' => $this->utilisateurModel->trouverTous(),
             'csrf_token' => $this->csrfToken(),
-            'message' => $this->consumeMessage(),
         ]);
     }
 
@@ -76,7 +75,7 @@ class AdminController
         $userId = (int) $id;
         $roles = ['user', 'commercial', 'gestionnaire', 'admin'];
         if (!is_string($role) || !in_array($role, $roles, true)) {
-            $this->session->set('admin.message', 'Le rôle sélectionné est invalide.');
+            $this->session->set('ui.flash', ['message' => 'Le rôle sélectionné est invalide.', 'type' => 'danger']);
             $this->app->redirect('/admin/utilisateurs');
             return;
         }
@@ -89,13 +88,19 @@ class AdminController
         if ((int) ($utilisateur['id'] ?? 0) === $userId
             && ($utilisateur['role'] ?? null) !== $role
         ) {
-            $this->session->set('admin.message', 'Vous ne pouvez pas modifier votre propre rôle.');
+            $this->session->set('ui.flash', [
+                'message' => 'Vous ne pouvez pas modifier votre propre rôle.',
+                'type' => 'danger',
+            ]);
             $this->app->redirect('/admin/utilisateurs');
             return;
         }
 
         $this->utilisateurModel->modifierRole($userId, $role);
-        $this->session->set('admin.message', 'Le rôle de l’utilisateur a été mis à jour.');
+        $this->session->set('ui.flash', [
+            'message' => 'Le rôle de l’utilisateur a été mis à jour.',
+            'type' => 'success',
+        ]);
         $this->app->redirect('/admin/utilisateurs');
     }
 
@@ -128,11 +133,4 @@ class AdminController
         return $token;
     }
 
-    private function consumeMessage(): ?string
-    {
-        $message = $this->session->get('admin.message');
-        $this->session->delete('admin.message');
-
-        return is_string($message) ? $message : null;
-    }
 }

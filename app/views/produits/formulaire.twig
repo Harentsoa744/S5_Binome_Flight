@@ -3,18 +3,29 @@
 {% block title %}{% if produit %}Modifier{% else %}Ajouter{% endif %} un produit — Tia Tsaky{% endblock %}
 
 {% block body %}
+<nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
+        <li class="breadcrumb-item"><a href="{{ base_url }}{% if retour_gestion %}gestion/produits{% else %}produits{% if retour_query %}?{{ retour_query }}{% endif %}{% endif %}">{% if retour_gestion %}Gestion des produits{% else %}Produits{% endif %}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% if produit %}Modifier le produit{% else %}Ajouter un produit{% endif %}</li>
+    </ol>
+</nav>
 <div class="row justify-content-center">
     <div class="col-lg-8">
         <div class="card shadow-sm">
             <div class="card-body p-4">
                 <h1 class="h3 mb-4">{% if produit %}Modifier le produit{% else %}Ajouter un produit{% endif %}</h1>
                 {% if erreur %}
-                    <div class="alert alert-danger" role="alert">{{ erreur }}</div>
+                    <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+                        <span aria-hidden="true">⚠</span>
+                        <span>{{ erreur }}</span>
+                    </div>
                 {% endif %}
                 <form action="{% if produit %}{{ base_url }}produits/{{ produit.id }}/modifier{% else %}{{ base_url }}produits/ajouter{% endif %}"
                       method="post" enctype="multipart/form-data"
                       {% if produit %}data-confirm-submit="Confirmer l’enregistrement des modifications ?"{% endif %}>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="retour_query" value="{{ retour_query }}">
                     <div class="mb-3">
                         <label for="nom" class="form-label">Nom</label>
                         <input id="nom" name="nom" class="form-control" maxlength="160" required value="{{ form.nom }}">
@@ -60,7 +71,7 @@
                     </div>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-primaire">Enregistrer</button>
-                        <a href="{{ base_url }}produits" class="btn btn-outline-secondary">Annuler</a>
+                        <a href="{{ base_url }}{% if retour_gestion %}gestion/produits{% else %}produits{% if retour_query %}?{{ retour_query }}{% endif %}{% endif %}" class="btn btn-outline-secondary">Annuler</a>
                     </div>
                 </form>
             </div>

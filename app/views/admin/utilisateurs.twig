@@ -3,13 +3,16 @@
 {% block title %}Gestion des utilisateurs — Tia Tsaky{% endblock %}
 
 {% block body %}
+<nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ base_url }}admin">Administration</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Utilisateurs</li>
+    </ol>
+</nav>
 <div class="page-heading mb-4">
     <h1>Gestion des utilisateurs</h1>
     <p class="text-muted">Attribuez à chaque compte le rôle nécessaire.</p>
 </div>
-{% if message %}
-    <div class="alert alert-info" role="status">{{ message }}</div>
-{% endif %}
 <div class="card shadow-sm">
     <div class="table-responsive">
         <table class="table table-striped align-middle mb-0">
@@ -48,7 +51,9 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="4" class="text-center text-muted py-4">Aucun utilisateur.</td></tr>
+                    <tr><td colspan="4" class="text-center text-muted py-4">
+                        Aucun utilisateur à afficher pour le moment.
+                    </td></tr>
                 {% endfor %}
             </tbody>
         </table>

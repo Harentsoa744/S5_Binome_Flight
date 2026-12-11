@@ -1,15 +1,4 @@
 (() => {
-    document.addEventListener('submit', (event) => {
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm-submit')) {
-            return;
-        }
-
-        if (!window.confirm(form.dataset.confirmSubmit || 'Confirmer l’enregistrement des modifications ?')) {
-            event.preventDefault();
-        }
-    });
-
     const results = document.querySelector('#produits-results');
     if (!results) {
         return;
@@ -18,6 +7,22 @@
     const loadPage = async (url, updateHistory) => {
         const requestUrl = new URL(url, window.location.href);
         requestUrl.searchParams.set('fragment', '1');
+        results.setAttribute('aria-busy', 'true');
+        const status = document.createElement('div');
+        status.className = 'alert alert-info d-flex align-items-center gap-2';
+        status.setAttribute('role', 'status');
+        const spinner = document.createElement('span');
+        spinner.className = 'spinner-border spinner-border-sm';
+        spinner.setAttribute('aria-hidden', 'true');
+        const message = document.createElement('span');
+        message.textContent = 'Chargement de la liste des produits…';
+        status.append(spinner, message);
+        results.prepend(status);
+        if (updateHistory) {
+            const pageUrl = new URL(url, window.location.href);
+            pageUrl.searchParams.delete('fragment');
+            window.history.pushState({}, '', pageUrl);
+        }
 
         try {
             const response = await fetch(requestUrl, {
@@ -28,20 +33,15 @@
             }
 
             results.innerHTML = await response.text();
-            if (updateHistory) {
-                const pageUrl = new URL(url, window.location.href);
-                pageUrl.searchParams.delete('fragment');
-                window.history.pushState({}, '', pageUrl);
-            }
         } catch (error) {
-            results.innerHTML = '';
             const alert = document.createElement('div');
             alert.className = 'alert alert-danger';
             alert.setAttribute('role', 'alert');
-            alert.textContent = error instanceof Error
-                ? error.message
-                : 'Le chargement des produits a échoué.';
+            alert.textContent = 'Impossible de charger les produits. Vérifiez votre connexion puis réessayez.';
             results.append(alert);
+        } finally {
+            results.setAttribute('aria-busy', 'false');
+            status.remove();
         }
     };
 

@@ -3,6 +3,12 @@
 {% block title %}Commandes — Tia Tsaky{% endblock %}
 
 {% block body %}
+<nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% if utilisateur.role == 'user' %}Mes commandes{% else %}Commandes{% endif %}</li>
+    </ol>
+</nav>
 <h1 class="mb-4">{% if utilisateur.role == 'user' %}Mes commandes{% else %}Commandes des clients{% endif %}</h1>
 
 <form method="get" action="{{ base_url }}commandes" class="row g-2 align-items-end mb-4">
@@ -62,26 +68,27 @@
             </thead>
             <tbody>
                 {% for commande in commandes %}
+                    {% set retourParams = {q: filtres.q, statut: filtres.statut, debut: filtres.debut, fin: filtres.fin, tri: filtres.tri, ordre: filtres.ordre} %}
                     <tr>
                         <td>#{{ commande.id }}</td>
                         {% if utilisateur.role != 'user' %}
                             <td>{{ commande.customer_name }}<br><small>{{ commande.email }}</small></td>
                         {% endif %}
                         <td>{{ commande.created_at }}</td>
-                        <td>{% if commande.status == 'draft' %}Brouillon{% elseif commande.status == 'validated' %}Validée{% elseif commande.status == 'delivered' %}Livrée{% elseif commande.status == 'cancelled' %}Annulée{% else %}{{ commande.status }}{% endif %}</td>
+                        <td>{% if commande.status == 'draft' %}Brouillon{% elseif commande.status == 'validated' %}Validée{% elseif commande.status == 'delivered' %}Livrée{% elseif commande.status == 'cancelled' %}Annulée{% else %}Statut non reconnu{% endif %}</td>
                         <td>{{ commande.total|number_format(0, ',', ' ') }} Ar</td>
                         <td><a class="btn btn-outline-primary btn-sm"
-                               href="{{ base_url }}commandes/{{ commande.id }}">Détail</a></td>
+                               href="{{ base_url }}commandes/{{ commande.id }}?{{ retourParams|url_encode }}">Détail</a></td>
                     </tr>
                 {% else %}
                     {% set filtreActif = filtres.q or filtres.statut or filtres.debut or filtres.fin or filtres.tri != 'id' or filtres.ordre != 'desc' %}
                     <tr><td colspan="{% if utilisateur.role == 'user' %}5{% else %}6{% endif %}"
                             class="text-center text-muted py-4">
                         {% if filtreActif %}
-                            Aucune commande ne correspond à ces filtres.
+                            <strong>Aucune commande trouvée.</strong> Modifiez les critères ou réinitialisez les filtres.
                             <a href="{{ base_url }}commandes" class="d-block mt-1">Réinitialiser les filtres</a>
                         {% else %}
-                            Aucune commande.
+                            Aucune commande pour le moment. Les commandes apparaîtront ici après leur création.
                         {% endif %}
                     </td></tr>
                 {% endfor %}

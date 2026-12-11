@@ -1,13 +1,13 @@
 {% extends 'layout.twig' %}
 
-{% block title %}Posts — FlightPHP Skeleton{% endblock %}
+{% block title %}Publications — Tia Tsaky{% endblock %}
 
 {% block body %}
 <div class="card">
-    <h1>Posts</h1>
-    <p class="muted">Loaded via ActiveRecord from SimplePdo (run <code>php runway migrate</code> if empty).</p>
+    <h1>Publications</h1>
+    <p class="muted">Retrouvez ici les dernières publications.</p>
     {% if posts is empty %}
-        <p>No posts yet.</p>
+        <p>Aucune publication pour le moment. Revenez bientôt pour découvrir les nouveautés.</p>
     {% else %}
         <ul class="posts">
             {% for post in posts %}

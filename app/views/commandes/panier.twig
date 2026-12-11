@@ -3,6 +3,13 @@
 {% block title %}Mon panier — Tia Tsaky{% endblock %}
 
 {% block body %}
+<nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
+        <li class="breadcrumb-item"><a href="{{ base_url }}produits">Produits</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Mon panier</li>
+    </ol>
+</nav>
 <h1 class="mb-4">Mon panier</h1>
 {% if message %}
     <div class="alert alert-danger" role="alert">{{ message }}</div>

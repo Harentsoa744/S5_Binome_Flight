@@ -3,12 +3,18 @@
 {% block title %}Mon profil — Tia Tsaky{% endblock %}
 
 {% block body %}
+<nav aria-label="Fil d’Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Mon profil</li>
+    </ol>
+</nav>
 <div class="row justify-content-center">
     <div class="col-lg-8">
         <h1 class="mb-4">Mon profil</h1>
         {% if flash %}
             <div class="alert alert-{{ flash.type }}" role="status" aria-live="polite">
-                {{ flash.message }}
+                <span aria-hidden="true">✓</span> {{ flash.message }}
             </div>
         {% endif %}
 

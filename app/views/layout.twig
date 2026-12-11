@@ -11,9 +11,16 @@
 <body>
     {% include 'partials/navbar.twig' %}
     <main class="container py-4">
+        {% if flash %}
+            <div class="alert alert-{{ flash.type }} d-flex align-items-start gap-2" role="{% if flash.type == 'danger' %}alert{% else %}status{% endif %}" aria-live="polite">
+                <span aria-hidden="true">{% if flash.type == 'danger' %}⚠{% else %}✓{% endif %}</span>
+                <span>{{ flash.message }}</span>
+            </div>
+        {% endif %}
         {% block body %}{% endblock %}
     </main>
     <script src="{{ base_url }}bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="{{ base_url }}js/interface.js" defer></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -88,10 +88,13 @@ class ProduitController
             return;
         }
 
+        $contexte = $this->contexteListe($this->app->request()->query->getData());
         $this->app->render('produits/details', [
             'produit' => $produit,
             'utilisateur' => $utilisateur,
             'csrf_token' => $this->csrfToken(),
+            'retour_query' => http_build_query($contexte),
+            'retour_gestion' => ($contexte['origine'] ?? null) === 'gestion',
         ]);
     }
 
@@ -131,7 +134,8 @@ class ProduitController
         }
 
         $this->produitModel->creer($produit);
-        $this->app->redirect('/produits');
+        $this->session->set('ui.flash', ['message' => 'Le produit a été ajouté.', 'type' => 'success']);
+        $this->redirigerVersProduits($input);
     }
 
     /**
@@ -189,7 +193,8 @@ class ProduitController
         }
 
         $this->produitModel->modifier($productId, $produit);
-        $this->app->redirect('/produits');
+        $this->session->set('ui.flash', ['message' => 'Le produit a été modifié.', 'type' => 'success']);
+        $this->redirigerVersProduits($input);
     }
 
     /**
@@ -225,6 +230,10 @@ class ProduitController
             return;
         }
 
+        $this->session->set('ui.flash', [
+            'message' => 'La disponibilité du produit a été mise à jour.',
+            'type' => 'success',
+        ]);
         $this->app->redirect('/gestion/produits');
     }
 
@@ -290,6 +299,9 @@ class ProduitController
         int $status = 200
     ): void {
         $this->app->response()->status($status);
+        $contexte = $this->contexteListe(
+            $input !== [] ? $input : $this->app->request()->query->getData()
+        );
         $this->app->render('produits/formulaire', [
             'produit' => $produit,
             'form' => [
@@ -303,6 +315,8 @@ class ProduitController
             'erreur' => $erreur,
             'utilisateur' => $utilisateur,
             'csrf_token' => $this->csrfToken(),
+            'retour_query' => http_build_query($contexte),
+            'retour_gestion' => ($contexte['origine'] ?? null) === 'gestion',
         ]);
     }
 
@@ -440,5 +454,74 @@ class ProduitController
     private function inputString(array $input, string $key, string $fallback): string
     {
         return isset($input[$key]) && is_string($input[$key]) ? $input[$key] : $fallback;
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, int|string>
+     */
+    private function contexteListe(array $values): array
+    {
+        $retourQuery = $values['retour_query'] ?? null;
+        if (is_string($retourQuery) && $retourQuery !== '') {
+            $parsed = [];
+            parse_str($retourQuery, $parsed);
+            $values = [];
+            foreach ($parsed as $key => $value) {
+                if (is_string($key)) {
+                    $values[$key] = $value;
+                }
+            }
+        }
+
+        $context = [];
+        foreach (['q', 'tri', 'ordre'] as $key) {
+            if (isset($values[$key]) && is_string($values[$key]) && $values[$key] !== '') {
+                $context[$key] = $values[$key];
+            }
+        }
+        if (isset($values['tri']) && is_string($values['tri'])
+            && !in_array($values['tri'], ['categorie', 'nom', 'prix'], true)
+        ) {
+            unset($context['tri']);
+        }
+        if (isset($values['ordre']) && is_string($values['ordre'])
+            && !in_array($values['ordre'], ['asc', 'desc'], true)
+        ) {
+            unset($context['ordre']);
+        }
+        if (isset($values['origine']) && $values['origine'] === 'gestion') {
+            $context['origine'] = 'gestion';
+        }
+
+        if (isset($values['categorie']) && is_string($values['categorie'])) {
+            $categorie = filter_var($values['categorie'], FILTER_VALIDATE_INT);
+            if ($categorie !== false && $categorie > 0) {
+                $context['categorie'] = $categorie;
+            }
+        }
+
+        if (isset($values['page']) && is_string($values['page'])) {
+            $page = filter_var($values['page'], FILTER_VALIDATE_INT);
+            if ($page !== false && $page > 1) {
+                $context['page'] = $page;
+            }
+        }
+
+        return $context;
+    }
+
+    /** @param array<string, mixed> $input */
+    private function redirigerVersProduits(array $input): void
+    {
+        $context = $this->contexteListe($input);
+        if (($context['origine'] ?? null) === 'gestion') {
+            $this->app->redirect('/gestion/produits');
+            return;
+        }
+
+        unset($context['origine']);
+        $query = http_build_query($context);
+        $this->app->redirect('/produits' . ($query !== '' ? '?' . $query : ''));
     }
 }

@@ -105,6 +105,7 @@ class SecurityController
             }
 
             $this->ouvrirSessionUtilisateur($utilisateur);
+            $this->session->set('ui.flash', ['message' => 'Votre compte a été créé.', 'type' => 'success']);
             $this->app->redirect('/produits');
         } catch (PDOException $exception) {
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed') !== false
@@ -151,6 +152,7 @@ class SecurityController
         }
 
         $this->ouvrirSessionUtilisateur($utilisateur);
+        $this->session->set('ui.flash', ['message' => 'Connexion réussie.', 'type' => 'success']);
         $this->app->redirect('/produits');
     }
 

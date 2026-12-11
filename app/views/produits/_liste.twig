@@ -16,15 +16,18 @@
 {% if pagination.produits is empty %}
     {% if filtres.q or filtres.categorie is not null %}
         <div class="alert alert-info text-center">
-            Aucun produit ne correspond à votre recherche.
+            <strong>Aucun produit trouvé.</strong> Essayez une autre recherche ou une autre catégorie.
             <a href="{{ base_url }}produits" class="alert-link ms-1">Réinitialiser les filtres</a>
         </div>
     {% else %}
-        <div class="alert alert-info text-center">Aucun produit disponible pour le moment.</div>
+        <div class="alert alert-info text-center">
+            <strong>La liste est vide pour le moment.</strong> Revenez plus tard pour découvrir nos produits.
+        </div>
     {% endif %}
 {% else %}
     <div class="row g-4">
         {% for produit in pagination.produits %}
+            {% set contexteRetour = {q: filtres.q, categorie: filtres.categorie, tri: filtres.tri, ordre: filtres.ordre, page: pagination.page} %}
             <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
                 <article class="card produit-card h-100 shadow-sm">
                     {% if produit.image %}
@@ -40,7 +43,7 @@
                             <span class="badge text-bg-secondary align-self-start mb-2">{{ produit.categorie }}</span>
                         {% endif %}
                         <h2 class="h5 card-title">
-                            <a class="text-dark" href="{{ base_url }}produits/{{ produit.id }}">{{ produit.nom }}</a>
+                            <a class="text-dark" href="{{ base_url }}produits/{{ produit.id }}?{{ contexteRetour|url_encode }}">{{ produit.nom }}</a>
                         </h2>
                         {% if produit.description %}
                             <p class="card-text text-muted">{{ produit.description }}</p>
@@ -53,10 +56,10 @@
                                 <span class="badge text-bg-danger">Indisponible</span>
                             {% endif %}
                             {% if utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
-                                <a href="{{ base_url }}produits/{{ produit.id }}/modifier"
+                                <a href="{{ base_url }}produits/{{ produit.id }}/modifier?{{ contexteRetour|url_encode }}"
                                    class="btn btn-outline-dark btn-sm w-100 mt-3">Modifier</a>
                             {% endif %}
-                            <a href="{{ base_url }}produits/{{ produit.id }}"
+                            <a href="{{ base_url }}produits/{{ produit.id }}?{{ contexteRetour|url_encode }}"
                                class="btn btn-primaire btn-sm w-100 mt-2">Voir les détails</a>
                         </div>
                     </div>

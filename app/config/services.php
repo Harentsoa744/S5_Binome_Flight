@@ -98,11 +98,25 @@ $twig->addGlobal('app_env', $config->env());
 $twig->addGlobal('base_url', $config->baseUrl());
 
 // Map Flight render → Twig (single documented view path)
-$app->map('render', function (string $template, array $data = []) use ($app, $twig) {
+$app->map('render', function (string $template, array $data = []) use ($app, $twig, $session) {
     // Allow "welcome" or "welcome.twig"
     if (substr($template, -5) !== '.twig') {
         $template .= '.twig';
     }
+
+    $flash = $session->get('ui.flash');
+    $session->delete('ui.flash');
+    if (is_array($flash)
+        && isset($flash['message'])
+        && is_string($flash['message'])
+        && $flash['message'] !== ''
+    ) {
+        $data['flash'] = [
+            'message' => $flash['message'],
+            'type' => isset($flash['type']) && $flash['type'] === 'danger' ? 'danger' : 'success',
+        ];
+    }
+
     $app->response()->write($twig->render($template, $data));
 });
 

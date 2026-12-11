@@ -37,7 +37,6 @@ class CommandeController
             'total' => $total,
             'csrf_token' => $this->csrfToken(),
             'utilisateur' => $this->session->get('utilisateur'),
-            'message' => $this->consumeMessage(),
         ]);
     }
 
@@ -70,6 +69,7 @@ class CommandeController
         $panier = $this->panierSession();
         $panier[$produitId] = min(99, ($panier[$produitId] ?? 0) + $quantite);
         $this->session->set('panier', $panier);
+        $this->definirFlash('Produit ajouté au panier.');
         $this->app->redirect('/panier');
     }
 
@@ -88,6 +88,7 @@ class CommandeController
         $panier = $this->panierSession();
         unset($panier[(int) $id]);
         $this->session->set('panier', $panier);
+        $this->definirFlash('Produit retiré du panier.');
         $this->app->redirect('/panier');
     }
 
@@ -118,6 +119,7 @@ class CommandeController
         $panier = $this->panierSession();
         $panier[$produitId] = $quantite;
         $this->session->set('panier', $panier);
+        $this->definirFlash('Quantité du panier mise à jour.');
         $this->app->redirect('/panier');
     }
 
@@ -133,7 +135,7 @@ class CommandeController
 
         $panier = $this->panierSession();
         if ($panier === []) {
-            $this->session->set('commande.message', 'Votre panier est vide.');
+            $this->definirFlash('Votre panier est vide.', 'danger');
             $this->app->redirect('/panier');
             return;
         }
@@ -141,12 +143,13 @@ class CommandeController
         try {
             $commandeId = $this->commandeModel->creer((int) $utilisateur['id'], $panier);
         } catch (\DomainException $exception) {
-            $this->session->set('commande.message', $exception->getMessage());
+            $this->definirFlash($exception->getMessage(), 'danger');
             $this->app->redirect('/panier');
             return;
         }
 
         $this->session->delete('panier');
+        $this->definirFlash('Votre commande a été créée.');
         $this->app->redirect('/commandes/' . $commandeId);
     }
 
@@ -278,6 +281,9 @@ class CommandeController
             'lignes' => $detail['lignes'],
             'utilisateur' => $utilisateur,
             'csrf_token' => $this->csrfToken(),
+            'retour_query' => http_build_query(
+                $this->contexteCommandes($this->app->request()->query->getData())
+            ),
         ]);
     }
 
@@ -307,7 +313,8 @@ class CommandeController
             $this->app->halt(404, 'Ligne introuvable ou commande non modifiable.');
             return;
         }
-        $this->app->redirect('/commandes/' . (int) $id);
+        $this->definirFlash('Quantité de la commande mise à jour.');
+        $this->redirigerVersCommande((int) $id, $input);
     }
 
     /**
@@ -330,7 +337,8 @@ class CommandeController
             $this->app->halt(404, 'Ligne introuvable ou commande non modifiable.');
             return;
         }
-        $this->app->redirect('/commandes/' . (int) $id);
+        $this->definirFlash('Ligne retirée de la commande.');
+        $this->redirigerVersCommande((int) $id, $input);
     }
 
     /**
@@ -347,7 +355,8 @@ class CommandeController
             $this->app->halt(403, 'Cette commande ne peut pas être annulée.');
             return;
         }
-        $this->app->redirect('/commandes/' . (int) $id);
+        $this->definirFlash('Brouillon de commande annulé.');
+        $this->redirigerVersCommande((int) $id, $this->app->request()->data->getData());
     }
 
     /**
@@ -365,7 +374,8 @@ class CommandeController
             $this->app->halt(400, 'Transition de statut invalide.');
             return;
         }
-        $this->app->redirect('/commandes/' . (int) $id);
+        $this->definirFlash('Statut de la commande mis à jour.');
+        $this->redirigerVersCommande((int) $id, $input);
     }
 
     /**
@@ -380,7 +390,8 @@ class CommandeController
             $this->app->halt(400, 'Cette commande ne peut pas être annulée.');
             return;
         }
-        $this->app->redirect('/commandes/' . (int) $id);
+        $this->definirFlash('Commande annulée.');
+        $this->redirigerVersCommande((int) $id, $this->app->request()->data->getData());
     }
 
     /** @return array<string,mixed>|null */
@@ -474,11 +485,66 @@ class CommandeController
         return $token;
     }
 
-    private function consumeMessage(): ?string
+    private function definirFlash(string $message, string $type = 'success'): void
     {
-        $message = $this->session->get('commande.message');
-        $this->session->delete('commande.message');
+        $this->session->set('ui.flash', [
+            'message' => $message,
+            'type' => $type,
+        ]);
+    }
 
-        return is_string($message) ? $message : null;
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    private function contexteCommandes(array $values): array
+    {
+        $context = [];
+        if (isset($values['q']) && is_string($values['q']) && $values['q'] !== '') {
+            $context['q'] = $values['q'];
+        }
+        if (isset($values['statut'])
+            && is_string($values['statut'])
+            && in_array($values['statut'], ['draft', 'validated', 'delivered', 'cancelled'], true)
+        ) {
+            $context['statut'] = $values['statut'];
+        }
+        foreach (['debut', 'fin'] as $date) {
+            $value = $this->dateValide($values[$date] ?? null);
+            if ($value !== null) {
+                $context[$date] = $value;
+            }
+        }
+        if (isset($values['tri'])
+            && is_string($values['tri'])
+            && in_array($values['tri'], ['id', 'client', 'date', 'statut', 'total'], true)
+        ) {
+            $context['tri'] = $values['tri'];
+        }
+        if (isset($values['ordre']) && is_string($values['ordre'])
+            && in_array($values['ordre'], ['asc', 'desc'], true)
+        ) {
+            $context['ordre'] = $values['ordre'];
+        }
+
+        return $context;
+    }
+
+    /** @param array<string, mixed> $input */
+    private function redirigerVersCommande(int $id, array $input): void
+    {
+        $rawContext = $input['retour_query'] ?? null;
+        $values = [];
+        if (is_string($rawContext) && $rawContext !== '') {
+            $parsed = [];
+            parse_str($rawContext, $parsed);
+            foreach ($parsed as $key => $value) {
+                if (is_string($key)) {
+                    $values[$key] = $value;
+                }
+            }
+        }
+        $query = http_build_query($this->contexteCommandes($values));
+        $this->app->redirect('/commandes/' . $id . ($query !== '' ? '?' . $query : ''));
     }
 }
