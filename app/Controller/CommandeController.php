@@ -180,7 +180,8 @@ class CommandeController
             $periode['debut_local'],
             $periode['fin_local'],
             'id',
-            'desc'
+            'desc',
+            5
         );
 
         $this->app->render('gestion/dashboard', [
@@ -188,7 +189,7 @@ class CommandeController
             'csrf_token' => $this->csrfToken(),
             'periode' => $periode,
             'statistiques' => $statistiques,
-            'commandes' => array_slice($commandes, 0, 5),
+            'commandes' => $commandes,
         ]);
     }
 

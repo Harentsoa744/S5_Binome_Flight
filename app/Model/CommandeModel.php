@@ -148,7 +148,8 @@ class CommandeModel
         ?string $debut,
         ?string $fin,
         string $tri,
-        string $ordre
+        string $ordre,
+        ?int $limite = null
     ): array {
         $conditions = [];
         $params = [];
@@ -190,11 +191,15 @@ class CommandeModel
                 FROM orders o
                 JOIN utilisateurs u ON u.id = o.customer_id
                 ' . $where . '
-                ORDER BY ' . $colonne . ' ' . $direction . ', o.id DESC';
+                ORDER BY ' . $colonne . ' ' . $direction . ', o.id DESC'
+                . ($limite !== null ? ' LIMIT :limite' : '');
 
         $stmt = $this->db->prepare($sql);
         foreach ($params as $name => $value) {
             $stmt->bindValue($name, $value, $name === ':client' ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        if ($limite !== null) {
+            $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
         }
         $stmt->execute();
 
@@ -204,6 +209,8 @@ class CommandeModel
     /**
      * @return array{
      *   dujour:int,
+     *   brouillons:int,
+     *   validees:int,
      *   en_attente:int,
      *   chiffre_affaires:float,
      *   commandes_periode:int,
@@ -220,7 +227,8 @@ class CommandeModel
     ): array {
         $periodeStatement = $this->db->prepare(
             "SELECT COUNT(*) AS commandes_periode,
-                    SUM(CASE WHEN status IN ('draft', 'validated') THEN 1 ELSE 0 END) AS en_attente,
+                    SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS brouillons,
+                    SUM(CASE WHEN status = 'validated' THEN 1 ELSE 0 END) AS validees,
                     SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
              FROM orders
              WHERE created_at >= :debut AND created_at < :fin"
@@ -230,6 +238,8 @@ class CommandeModel
             ':fin' => $finUtc,
         ]);
         $periode = $periodeStatement->fetch(PDO::FETCH_ASSOC);
+        $brouillons = (int) ($periode['brouillons'] ?? 0);
+        $validees = (int) ($periode['validees'] ?? 0);
 
         $jourStatement = $this->db->prepare(
             'SELECT COUNT(*) AS dujour
@@ -281,7 +291,9 @@ class CommandeModel
 
         return [
             'dujour' => $dujour,
-            'en_attente' => (int) ($periode['en_attente'] ?? 0),
+            'brouillons' => $brouillons,
+            'validees' => $validees,
+            'en_attente' => $brouillons + $validees,
             'chiffre_affaires' => (float) ($periode['chiffre_affaires'] ?? 0),
             'commandes_periode' => (int) ($periode['commandes_periode'] ?? 0),
             'serie' => $serie,

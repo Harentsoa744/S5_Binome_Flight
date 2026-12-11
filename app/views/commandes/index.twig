@@ -86,6 +86,20 @@
                     </td></tr>
                 {% endfor %}
             </tbody>
+            {% if commandes is not empty %}
+                {% set somme = 0 %}
+                {% for c in commandes %}
+                    {% set somme = somme + c.total %}
+                {% endfor %}
+                <tfoot>
+                    <tr class="fw-semibold">
+                        <td colspan="{% if utilisateur.role == 'user' %}3{% else %}4{% endif %}">
+                            {{ commandes|length }} commande(s)
+                        </td>
+                        <td colspan="2" class="text-end">{{ somme|number_format(0, ',', ' ') }} Ar</td>
+                    </tr>
+                </tfoot>
+            {% endif %}
         </table>
     </div>
 </div>

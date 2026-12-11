@@ -131,6 +131,20 @@ class CommandeModelTest extends TestCase
         self::assertSame(11, (int) $triTotal[0]['id']);
     }
 
+    public function testRechercheAppliqueUneLimite(): void
+    {
+        $this->db->exec("INSERT INTO orders (id, customer_id, created_at, status, total) VALUES
+            (10, 1, '2026-12-01 10:00:00', 'validated', 9000),
+            (11, 1, '2026-12-02 12:00:00', 'delivered', 15000),
+            (12, 2, '2026-12-03 09:00:00', 'cancelled', 3000),
+            (13, 2, '2026-12-04 18:00:00', 'draft', 12000)");
+
+        $commandes = $this->model->rechercher(null, '', null, null, null, 'id', 'desc', 2);
+
+        self::assertCount(2, $commandes);
+        self::assertSame([13, 12], array_map(static fn(array $row): int => (int) $row['id'], $commandes));
+    }
+
     public function testTableauBordCalculeJourPeriodeAttenteEtChiffreAffaires(): void
     {
         $this->db->exec("INSERT INTO orders (id, customer_id, created_at, status, total) VALUES
@@ -150,11 +164,36 @@ class CommandeModelTest extends TestCase
         );
 
         self::assertSame(3, $stats['dujour']);
+        self::assertSame(1, $stats['brouillons']);
+        self::assertSame(1, $stats['validees']);
         self::assertSame(2, $stats['en_attente']);
         self::assertSame(9000.0, $stats['chiffre_affaires']);
         self::assertSame(4, $stats['commandes_periode']);
         self::assertCount(2, $stats['serie']);
-        self::assertSame(34000.0, 5000.0 + 7000.0 + 9000.0 + 3000.0 + 10000.0);
+    }
+
+    public function testFiltreDateUtiliseLaJourneeLocale(): void
+    {
+        $this->db->exec("INSERT INTO orders (id, customer_id, created_at, status, total) VALUES
+            (30, 1, '2026-12-08 20:59:59', 'delivered', 1000),
+            (31, 1, '2026-12-08 21:00:00', 'delivered', 2000),
+            (32, 1, '2026-12-09 20:59:59', 'delivered', 4000),
+            (33, 1, '2026-12-09 21:00:00', 'delivered', 8000)");
+
+        $commandes = $this->model->rechercher(null, '', null, '2026-12-09', '2026-12-09', 'id', 'asc');
+        self::assertSame([31, 32], array_map(static fn(array $row): int => (int) $row['id'], $commandes));
+
+        $stats = $this->model->statistiquesTableauBord(
+            '2026-12-08 21:00:00',
+            '2026-12-09 21:00:00',
+            '2026-12-08 21:00:00',
+            '2026-12-09 21:00:00',
+            '2026-12-09',
+            '2026-12-09'
+        );
+
+        self::assertSame(2, $stats['dujour']);
+        self::assertSame(6000.0, $stats['chiffre_affaires']);
     }
 
     public function testUnavailableProductsAreRejectedAndManagerStatusTransitionsAreRestricted(): void

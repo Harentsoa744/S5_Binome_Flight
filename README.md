@@ -36,6 +36,27 @@ une commande et consulter ou modifier leurs brouillons depuis `/panier` et `/com
 Les gestionnaires et administrateurs peuvent consulter les commandes, les valider, les
 marquer comme livrées ou les annuler. Appliquez le nouveau schéma avec `php runway migrate`.
 
+## Tableau de bord
+
+- **Commandes du jour** compte toutes les commandes créées aujourd'hui, quel que soit leur statut.
+- **Chiffre d'affaires** additionne `orders.total` pour les commandes `delivered` créées pendant la période sélectionnée.
+- **En attente** correspond aux commandes `draft` et `validated` créées pendant la période sélectionnée.
+
+Les valeurs de `created_at` sont stockées en UTC. Les journées et périodes du tableau de bord sont calculées dans le fuseau `Indian/Antananarivo` (UTC+3) par `App\Utils\Periode`, puis converties en bornes UTC pour les requêtes SQL. Le chiffre d'affaires est rattaché au jour de création de la commande, car le schéma ne contient pas de colonne `delivered_at`. La colonne Date des listes de commandes affiche la valeur stockée en UTC.
+
+La requête principale des statistiques de période est :
+
+```sql
+SELECT COUNT(*) AS commandes_periode,
+       SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS brouillons,
+       SUM(CASE WHEN status = 'validated' THEN 1 ELSE 0 END) AS validees,
+       SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
+FROM orders
+WHERE created_at >= :debut AND created_at < :fin
+```
+
+Le graphique utilise des barres, car les données sont des totaux journaliers discrets, comparables d'un jour à l'autre. Son axe commence à zéro et les jours sans vente sont affichés à 0. Un camembert ne convient pas, car les jours ne sont pas des parts d'un tout; une courbe serait plutôt réservée aux périodes très longues.
+
 ## Test de volumétrie de l'étape 3
 
 Effectuez toujours ce test sur une copie de la base, sans modifier la base principale :

@@ -51,7 +51,7 @@
         if (!ctx) {
             return;
         }
-        ctx.scale(ratio, ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
         const padding = { gauche: 54, droite: 12, haut: 16, bas: 38 };
         const largeurGraphique = largeur - padding.gauche - padding.droite;

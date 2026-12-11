@@ -40,28 +40,39 @@
 
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Commandes du jour</div>
-                <div class="fs-2 fw-semibold">{{ statistiques.dujour }}</div>
+        {% set commandesJourParams = {debut: periode.aujourdhui, fin: periode.aujourdhui} %}
+        <a href="{{ base_url }}commandes?{{ commandesJourParams|url_encode }}" class="text-decoration-none text-reset d-block h-100">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Commandes du jour</div>
+                    <div class="fs-2 fw-semibold">{{ statistiques.dujour }}</div>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-12 col-md-4">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <div class="text-muted small">Chiffre d'affaires livrées</div>
-                <div class="fs-2 fw-semibold">{{ statistiques.chiffre_affaires|number_format(0, ',', ' ') }} Ar</div>
-                <small class="text-muted">Sur la période sélectionnée</small>
+        {% set chiffreAffairesParams = {statut: 'delivered', debut: periode.debut_local, fin: periode.fin_local} %}
+        <a href="{{ base_url }}commandes?{{ chiffreAffairesParams|url_encode }}" class="text-decoration-none text-reset d-block h-100">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Chiffre d'affaires (livré)</div>
+                    <div class="fs-2 fw-semibold">{{ statistiques.chiffre_affaires|number_format(0, ',', ' ') }} Ar</div>
+                    <small class="text-muted">Sur la période sélectionnée</small>
+                </div>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-12 col-md-4">
         <div class="card shadow-sm h-100">
             <div class="card-body">
                 <div class="text-muted small">Commandes en attente</div>
                 <div class="fs-2 fw-semibold">{{ statistiques.en_attente }}</div>
-                <small class="text-muted">Brouillons et commandes validées</small>
+                <small class="text-muted d-block">Sur la période sélectionnée</small>
+                {% set brouillonsParams = {statut: 'draft', debut: periode.debut_local, fin: periode.fin_local} %}
+                {% set valideesParams = {statut: 'validated', debut: periode.debut_local, fin: periode.fin_local} %}
+                <a href="{{ base_url }}commandes?{{ brouillonsParams|url_encode }}">{{ statistiques.brouillons }} brouillon(s)</a>
+                <span class="text-muted"> · </span>
+                <a href="{{ base_url }}commandes?{{ valideesParams|url_encode }}">{{ statistiques.validees }} validée(s)</a>
             </div>
         </div>
     </div>
@@ -79,7 +90,7 @@
             {% set labels = labels|merge([point.jour|date('d/m')]) %}
             {% set valeurs = valeurs|merge([point.chiffre_affaires]) %}
         {% endfor %}
-        <canvas id="graphique-ca" height="260" aria-label="Graphique du chiffre d'affaires quotidien"
+        <canvas id="graphique-ca" class="w-100" height="260" aria-label="Graphique du chiffre d'affaires quotidien"
                 data-labels="{{ labels|join('|') }}" data-valeurs="{{ valeurs|join('|') }}"></canvas>
     </div>
 </div>
