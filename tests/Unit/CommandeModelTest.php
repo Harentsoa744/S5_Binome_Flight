@@ -29,7 +29,9 @@ class CommandeModelTest extends TestCase
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nom TEXT NOT NULL,
                 prix REAL NOT NULL,
-                disponible INTEGER NOT NULL
+                disponible INTEGER NOT NULL,
+                stock INTEGER NOT NULL DEFAULT 0,
+                deleted_at TEXT NULL
             )'
         );
         $this->db->exec(
@@ -50,6 +52,7 @@ class CommandeModelTest extends TestCase
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 status TEXT NOT NULL DEFAULT 'draft',
                 total REAL NOT NULL DEFAULT 0,
+                deleted_at TEXT NULL,
                 FOREIGN KEY (customer_id) REFERENCES utilisateurs(id)
             )"
         );
@@ -61,7 +64,8 @@ class CommandeModelTest extends TestCase
                 product_name TEXT NOT NULL,
                 quantity INTEGER NOT NULL,
                 unit_price REAL NOT NULL,
-                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+                FOREIGN KEY (product_id) REFERENCES produits(id) ON DELETE SET NULL
             )'
         );
         $this->model = new CommandeModel($this->db);
@@ -194,6 +198,25 @@ class CommandeModelTest extends TestCase
 
         self::assertSame(2, $stats['dujour']);
         self::assertSame(6000.0, $stats['chiffre_affaires']);
+    }
+
+    public function testLogicalAndDefinitiveOrderDeletionRules(): void
+    {
+        $draftId = $this->model->creer(1, [1 => 1]);
+        self::assertFalse($this->model->supprimerLogiquement($draftId));
+        self::assertNotNull($this->model->trouverDetail($draftId));
+
+        $cancelledId = $this->model->creer(2, [2 => 1]);
+        self::assertTrue($this->model->annulerParGestionnaire($cancelledId));
+        self::assertTrue($this->model->supprimerLogiquement($cancelledId));
+        self::assertNull($this->model->trouverDetail($cancelledId));
+
+        $result = $this->model->supprimerDefinitivement($cancelledId);
+        self::assertTrue($result);
+        self::assertNull($this->model->trouverDetail($cancelledId));
+        $lignes = $this->db->prepare('SELECT * FROM order_lines WHERE order_id = :order_id');
+        $lignes->execute([':order_id' => $cancelledId]);
+        self::assertSame([], $lignes->fetchAll());
     }
 
     public function testUnavailableProductsAreRejectedAndManagerStatusTransitionsAreRestricted(): void

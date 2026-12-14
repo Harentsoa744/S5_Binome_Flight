@@ -56,7 +56,14 @@ $router->group('', function (Router $router) use ($config) {
     $router->post('/admin/utilisateurs/@id:[0-9]+/role', [AdminController::class, 'modifierRole']);
     $router->get('/gestion/produits', [ProduitController::class, 'gestionProduits']);
     $router->post('/gestion/produits/@id:[0-9]+/disponibilite', [ProduitController::class, 'changerDisponibilite']);
+    $router->post('/gestion/produits/@id:[0-9]+/supprimer', [ProduitController::class, 'supprimer']);
+    $router->post('/gestion/commandes/@id:[0-9]+/supprimer', [CommandeController::class, 'supprimer']);
     $router->get('/gestion', [CommandeController::class, 'dashboard']);
+    $router->get('/admin/corbeille', [AdminController::class, 'corbeille']);
+    $router->post('/admin/corbeille/produits/@id:[0-9]+/restaurer', [AdminController::class, 'restaurerProduit']);
+    $router->post('/admin/corbeille/produits/@id:[0-9]+/supprimer-definitivement', [AdminController::class, 'supprimerProduitDefinitivement']);
+    $router->post('/admin/corbeille/commandes/@id:[0-9]+/restaurer', [AdminController::class, 'restaurerCommande']);
+    $router->post('/admin/corbeille/commandes/@id:[0-9]+/supprimer-definitivement', [AdminController::class, 'supprimerCommandeDefinitivement']);
     
 
     // Posts demo requires SimplePdo (PostController). Skip when DB is disabled.
@@ -86,7 +93,14 @@ function verifierAcces(Engine $app, Session $session, array $roles = []): ?array
 
     $role = $utilisateur['role'] ?? null;
     if ($roles !== [] && (!is_string($role) || !in_array($role, $roles, true))) {
-        $app->halt(403, 'Accès interdit');
+        $app->response()->status(403);
+        $app->render('erreur', [
+            'code' => 403,
+            'titre' => 'Accès refusé',
+            'message' => 'Vous n’avez pas les droits pour accéder à cette page.',
+            'utilisateur' => $utilisateur,
+            'csrf_token' => $session->get('security.csrf_token'),
+        ]);
         return null;
     }
 

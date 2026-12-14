@@ -1,0 +1,19 @@
+{% extends 'layout.twig' %}
+
+{% block title %}{{ code }} — {{ titre }}{% endblock %}
+
+{% block body %}
+<article class="card shadow-sm not-found text-center p-4">
+    <div class="not-found-code">{{ code }}</div>
+    <h1 class="h3">{{ titre }}</h1>
+    {% if message %}
+        <p class="text-muted">{{ message }}</p>
+    {% else %}
+        <p class="text-muted">La ressource demandée n’est pas disponible.</p>
+    {% endif %}
+    <div class="d-flex justify-content-center gap-2">
+        <a class="btn btn-primaire" href="{{ base_url }}home">Retour à l’accueil</a>
+        <a class="btn btn-outline-secondary" href="{{ base_url }}produits">Voir les produits</a>
+    </div>
+</article>
+{% endblock %}

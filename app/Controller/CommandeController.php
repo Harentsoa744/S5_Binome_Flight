@@ -12,6 +12,7 @@ use App\Utils\Periode;
 
 class CommandeController
 {
+    use AfficheErreurs;
     private Engine $app;
     private CommandeModel $commandeModel;
     private Session $session;
@@ -58,11 +59,11 @@ class CommandeController
             ? filter_var($input['quantite'], FILTER_VALIDATE_INT)
             : false;
         if ($produitId < 1 || $quantite === false || $quantite < 1 || $quantite > 99) {
-            $this->app->halt(400, 'Produit ou quantité invalide.');
+            $this->erreur(400, 'Produit ou quantité invalide.');
             return;
         }
         if (!$this->commandeModel->produitDisponible($produitId)) {
-            $this->app->halt(404, 'Produit indisponible.');
+            $this->erreur(404, 'Produit indisponible.');
             return;
         }
 
@@ -112,7 +113,7 @@ class CommandeController
         if ($quantite === false || $quantite < 1 || $quantite > 99
             || !$this->commandeModel->produitDisponible($produitId)
         ) {
-            $this->app->halt(400, 'Produit ou quantité invalide.');
+            $this->erreur(400, 'Produit ou quantité invalide.');
             return;
         }
 
@@ -162,7 +163,7 @@ class CommandeController
             if (!is_array($utilisateur)) {
                 $this->app->redirect('/login');
             } else {
-                $this->app->halt(403, 'Accès interdit');
+                $this->erreur(403, 'Vous n’avez pas les droits pour accéder à cette page.');
             }
             return;
         }
@@ -206,7 +207,7 @@ class CommandeController
 
         $role = $utilisateur['role'] ?? null;
         if (!in_array($role, ['user', 'admin', 'gestionnaire'], true)) {
-            $this->app->halt(403, 'Accès interdit');
+            $this->erreur(403, 'Vous n’avez pas les droits pour accéder à cette page.');
             return;
         }
 
@@ -263,7 +264,7 @@ class CommandeController
         }
         $role = $utilisateur['role'] ?? null;
         if (!in_array($role, ['user', 'admin', 'gestionnaire'], true)) {
-            $this->app->halt(403, 'Accès interdit');
+            $this->erreur(403, 'Vous n’avez pas les droits pour accéder à cette page.');
             return;
         }
 
@@ -272,7 +273,7 @@ class CommandeController
             $role === 'user' ? (int) ($utilisateur['id'] ?? 0) : null
         );
         if ($detail === null) {
-            $this->app->halt(404, 'Commande introuvable');
+            $this->erreur(404, 'Commande introuvable');
             return;
         }
 
@@ -305,12 +306,12 @@ class CommandeController
             ? filter_var($input['quantite'], FILTER_VALIDATE_INT)
             : false;
         if ($ligneId === false || $quantite === false || $quantite < 1 || $quantite > 99) {
-            $this->app->halt(400, 'Quantité invalide.');
+            $this->erreur(400, 'Quantité invalide.');
             return;
         }
 
         if (!$this->commandeModel->modifierQuantite((int) $id, (int) $utilisateur['id'], $ligneId, $quantite)) {
-            $this->app->halt(404, 'Ligne introuvable ou commande non modifiable.');
+            $this->erreur(404, 'Ligne introuvable ou commande non modifiable.');
             return;
         }
         $this->definirFlash('Quantité de la commande mise à jour.');
@@ -334,7 +335,7 @@ class CommandeController
         if ($ligneId === false
             || !$this->commandeModel->supprimerLigne((int) $id, (int) $utilisateur['id'], $ligneId)
         ) {
-            $this->app->halt(404, 'Ligne introuvable ou commande non modifiable.');
+            $this->erreur(404, 'Ligne introuvable ou commande non modifiable.');
             return;
         }
         $this->definirFlash('Ligne retirée de la commande.');
@@ -352,7 +353,7 @@ class CommandeController
         }
 
         if (!$this->commandeModel->annulerBrouillon((int) $id, (int) $utilisateur['id'])) {
-            $this->app->halt(403, 'Cette commande ne peut pas être annulée.');
+            $this->erreur(403, 'Cette commande ne peut pas être annulée.');
             return;
         }
         $this->definirFlash('Brouillon de commande annulé.');
@@ -371,7 +372,7 @@ class CommandeController
         $input = $this->app->request()->data->getData();
         $statut = $input['status'] ?? null;
         if (!is_string($statut) || !$this->commandeModel->changerStatut((int) $id, $statut)) {
-            $this->app->halt(400, 'Transition de statut invalide.');
+            $this->erreur(400, 'Transition de statut invalide.');
             return;
         }
         $this->definirFlash('Statut de la commande mis à jour.');
@@ -387,11 +388,33 @@ class CommandeController
             return;
         }
         if (!$this->commandeModel->annulerParGestionnaire((int) $id)) {
-            $this->app->halt(400, 'Cette commande ne peut pas être annulée.');
+            $this->erreur(400, 'Cette commande ne peut pas être annulée.');
             return;
         }
         $this->definirFlash('Commande annulée.');
         $this->redirigerVersCommande((int) $id, $this->app->request()->data->getData());
+    }
+
+    /**
+     * @param string|int $id
+     */
+    public function supprimer($id): void
+    {
+        if ($this->autoriserGestionnaire() === null || !$this->verifierCsrf()) {
+            return;
+        }
+
+        if (!$this->commandeModel->supprimerLogiquement((int) $id)) {
+            $this->definirFlash(
+                'Seules les commandes annulées peuvent être placées dans la corbeille.',
+                'danger'
+            );
+            $this->redirigerVersCommande((int) $id, $this->app->request()->data->getData());
+            return;
+        }
+
+        $this->definirFlash('La commande a été placée dans la corbeille.');
+        $this->app->redirect('/commandes');
     }
 
     /** @return array<string,mixed>|null */
@@ -403,7 +426,7 @@ class CommandeController
             return null;
         }
         if (($utilisateur['role'] ?? null) !== 'user') {
-            $this->app->halt(403, 'Seuls les clients peuvent commander.');
+            $this->erreur(403, 'Seuls les clients peuvent commander.');
             return null;
         }
 
@@ -419,7 +442,7 @@ class CommandeController
             return null;
         }
         if (!in_array($utilisateur['role'] ?? null, ['admin', 'gestionnaire'], true)) {
-            $this->app->halt(403, 'Accès interdit');
+            $this->erreur(403, 'Vous n’avez pas les droits pour accéder à cette page.');
             return null;
         }
 
@@ -435,7 +458,7 @@ class CommandeController
             return true;
         }
 
-        $this->app->halt(403, 'Jeton de sécurité invalide');
+        $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
         return false;
     }
 

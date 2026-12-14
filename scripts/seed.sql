@@ -12,11 +12,11 @@ VALUES
 ('Boissons'),
 ('Desserts');
 
-INSERT INTO produits (nom, description, prix, categorie_id, image, disponible)
+INSERT INTO produits (nom, description, prix, categorie_id, image, disponible, stock)
 VALUES
-('Riz au poulet', 'Riz avec poulet sauce', 8000, 1, NULL, 1),
-('Riz au boeuf', 'Riz avec viande de boeuf', 10000, 1, NULL, 1),
-('Ravitoto', 'Ravitoto avec porc', 12000, 1, NULL, 1),
-('Coca-Cola', 'Boisson gazeuse 33cl', 4000, 2, 'coca.png', 1),
-('Eau minerale', 'Bouteille 50cl', 2000, 2, 'cristaline.png', 1),
-('Mofo gasy', 'Gateau traditionnel', 1000, 3, NULL, 1);
+('Riz au poulet', 'Riz avec poulet sauce', 8000, 1, NULL, 1, 25),
+('Riz au boeuf', 'Riz avec viande de boeuf', 10000, 1, NULL, 1, 20),
+('Ravitoto', 'Ravitoto avec porc', 12000, 1, NULL, 1, 15),
+('Coca-Cola', 'Boisson gazeuse 33cl', 4000, 2, 'coca.png', 1, 50),
+('Eau minerale', 'Bouteille 50cl', 2000, 2, 'cristaline.png', 1, 40),
+('Mofo gasy', 'Gateau traditionnel', 1000, 3, NULL, 1, 30);

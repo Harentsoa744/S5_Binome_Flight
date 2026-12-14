@@ -12,6 +12,7 @@ use PDOException;
 
 class SecurityController
 {
+    use AfficheErreurs;
     private Engine $app;
     private Session $session;
     private UtilisateurModel $utilisateurModel;
@@ -68,26 +69,46 @@ class SecurityController
         $confirmation = $this->postString('confirmation');
 
         if (!$this->hasValidCsrfToken()) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.', 'erreurs' => ['csrf_token' => 'Jeton CSRF invalide.']], 403);
+                return;
+            }
             $this->flashAndRedirect('/inscription', 'Jeton de sécurité invalide. Rechargez la page.');
             return;
         }
 
         if (strlen($nom) < 2) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Le nom doit contenir au moins 2 caractères.', 'erreurs' => ['nom' => 'Le nom doit contenir au moins 2 caractères.']], 422);
+                return;
+            }
             $this->flashAndRedirect('/inscription', 'Le nom doit contenir au moins 2 caractères.', 'danger', $nom, $email);
             return;
         }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Adresse email invalide.', 'erreurs' => ['email' => 'Adresse email invalide.']], 422);
+                return;
+            }
             $this->flashAndRedirect('/inscription', 'Adresse email invalide.', 'danger', $nom, $email);
             return;
         }
 
         if (strlen($motDePasse) < 8) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Le mot de passe doit contenir au moins 8 caractères.', 'erreurs' => ['password' => 'Le mot de passe doit contenir au moins 8 caractères.']], 422);
+                return;
+            }
             $this->flashAndRedirect('/inscription', 'Le mot de passe doit contenir au moins 8 caractères.', 'danger', $nom, $email);
             return;
         }
 
         if ($motDePasse !== $confirmation) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Les mots de passe ne correspondent pas.', 'erreurs' => ['confirmation' => 'Les mots de passe ne correspondent pas.']], 422);
+                return;
+            }
             $this->flashAndRedirect('/inscription', 'Les mots de passe ne correspondent pas.', 'danger', $nom, $email);
             return;
         }
@@ -106,6 +127,10 @@ class SecurityController
 
             $this->ouvrirSessionUtilisateur($utilisateur);
             $this->session->set('ui.flash', ['message' => 'Votre compte a été créé.', 'type' => 'success']);
+            if ($this->estAjax()) {
+                $this->app->json(['message' => 'Votre compte a été créé.', 'erreurs' => [], 'redirect' => '/produits'], 200);
+                return;
+            }
             $this->app->redirect('/produits');
         } catch (PDOException $exception) {
             if (strpos($exception->getMessage(), 'UNIQUE constraint failed') !== false
@@ -125,16 +150,31 @@ class SecurityController
         $motDePasse = $this->postString('password');
 
         if (!$this->hasValidCsrfToken()) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.', 'erreurs' => ['csrf_token' => 'Jeton CSRF invalide.']], 403);
+                return;
+            }
             $this->flashAndRedirect('/login', 'Jeton de sécurité invalide. Rechargez la page.');
             return;
         }
 
         if ($email === '' || $motDePasse === '') {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Veuillez remplir tous les champs.', 'erreurs' => [
+                    'email' => $email === '' ? 'Saisissez votre adresse email.' : '',
+                    'password' => $motDePasse === '' ? 'Saisissez votre mot de passe.' : '',
+                ]], 422);
+                return;
+            }
             $this->flashAndRedirect('/login', 'Veuillez remplir tous les champs.', 'danger', '', $email);
             return;
         }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if ($this->estAjax()) {
+                $this->app->json(['erreur' => 'Adresse email invalide.', 'erreurs' => ['email' => 'Adresse email invalide.']], 422);
+                return;
+            }
             $this->flashAndRedirect('/login', 'Adresse email invalide.', 'danger', '', $email);
             return;
         }
@@ -153,6 +193,10 @@ class SecurityController
 
         $this->ouvrirSessionUtilisateur($utilisateur);
         $this->session->set('ui.flash', ['message' => 'Connexion réussie.', 'type' => 'success']);
+        if ($this->estAjax()) {
+            $this->app->json(['message' => 'Connexion réussie.', 'erreurs' => [], 'redirect' => '/produits'], 200);
+            return;
+        }
         $this->app->redirect('/produits');
     }
 
@@ -197,11 +241,11 @@ class SecurityController
 
         $input = $this->app->request()->data->getData();
         if (!$this->hasValidCsrfToken()) {
-            $this->app->halt(403, 'Jeton de sécurité invalide');
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
             return;
         }
         if (array_key_exists('role', $input)) {
-            $this->app->halt(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
+            $this->erreur(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
             return;
         }
 
@@ -229,7 +273,7 @@ class SecurityController
 
         try {
             if (!$this->utilisateurModel->modifierProfil($utilisateur['id'], $nom, $email)) {
-                $this->app->halt(500, 'Impossible de modifier le profil.');
+                $this->erreur(500, 'Une erreur est survenue.');
                 return;
             }
         } catch (PDOException $exception) {
@@ -264,11 +308,11 @@ class SecurityController
 
         $input = $this->app->request()->data->getData();
         if (!$this->hasValidCsrfToken()) {
-            $this->app->halt(403, 'Jeton de sécurité invalide');
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
             return;
         }
         if (array_key_exists('role', $input)) {
-            $this->app->halt(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
+            $this->erreur(400, 'Le champ rôle n’est pas modifiable depuis le profil.');
             return;
         }
 
@@ -360,6 +404,14 @@ class SecurityController
             && $sessionToken !== ''
             && $submittedToken !== ''
             && hash_equals($sessionToken, $submittedToken);
+    }
+
+    private function estAjax(): bool
+    {
+        return strcasecmp(
+            \flight\net\Request::getHeader('X-Requested-With'),
+            'XMLHttpRequest'
+        ) === 0;
     }
 
     private function postString(string $key): string

@@ -39,6 +39,22 @@ form.addEventListener("submit", async function (e) {
 
         if (!response.ok || data.erreur) {
             afficherMessage(data.erreur || "Erreur de connexion.");
+            Object.entries(data.erreurs || {}).forEach(([champ, texte]) => {
+                if (!texte) return;
+                const input = form.querySelector(`[name="${champ}"]`);
+                if (input) {
+                    input.classList.add("is-invalid");
+                    input.setAttribute("aria-describedby", `${champ}-erreur`);
+                    let feedback = document.getElementById(`${champ}-erreur`);
+                    if (!feedback) {
+                        feedback = document.createElement("div");
+                        feedback.id = `${champ}-erreur`;
+                        feedback.className = "invalid-feedback";
+                        input.insertAdjacentElement("afterend", feedback);
+                    }
+                    feedback.textContent = texte;
+                }
+            });
             return;
         }
 

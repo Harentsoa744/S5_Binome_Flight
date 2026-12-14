@@ -14,6 +14,7 @@ use Twig\Environment;
 
 class ProduitController
 {
+    use AfficheErreurs;
     private Engine $app;
     private ProduitModel $produitModel;
     private Environment $twig;
@@ -117,7 +118,7 @@ class ProduitController
 
         $input = $this->app->request()->data->getData();
         if (!$this->hasValidCsrfToken($input)) {
-            $this->app->halt(403, 'Jeton de sécurité invalide');
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
             return;
         }
         $produit = $this->validerProduit($input, null);
@@ -176,7 +177,7 @@ class ProduitController
 
         $input = $this->app->request()->data->getData();
         if (!$this->hasValidCsrfToken($input)) {
-            $this->app->halt(403, 'Jeton de sécurité invalide');
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
             return;
         }
         $produit = $this->validerProduit($input, $existant);
@@ -209,13 +210,13 @@ class ProduitController
 
         $input = $this->app->request()->data->getData();
         if (!$this->hasValidCsrfToken($input)) {
-            $this->app->halt(403, 'Jeton de sécurité invalide');
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
             return;
         }
 
         $disponible = $input['disponible'] ?? null;
         if (!is_string($disponible) || !in_array($disponible, ['0', '1'], true)) {
-            $this->app->halt(400, 'État de disponibilité invalide');
+            $this->erreur(400, 'État de disponibilité invalide');
             return;
         }
 
@@ -226,7 +227,7 @@ class ProduitController
         }
 
         if (!$this->produitModel->changerDisponibilite($productId, (int) $disponible)) {
-            $this->app->halt(500, 'Impossible de modifier la disponibilité du produit');
+            $this->erreur(500, 'Une erreur est survenue.');
             return;
         }
 
@@ -238,9 +239,41 @@ class ProduitController
     }
 
     /**
+     * @param string|int $id
+     */
+    public function supprimer($id): void
+    {
+        $utilisateur = $this->autoriserGestion();
+        if ($utilisateur === null) {
+            return;
+        }
+
+        $input = $this->app->request()->data->getData();
+        if (!$this->hasValidCsrfToken($input)) {
+            $this->erreur(403, 'Votre session a expiré ou le formulaire n’est plus valide. Rechargez la page et recommencez.');
+            return;
+        }
+
+        if (!$this->produitModel->supprimerLogiquement((int) $id)) {
+            $this->session->set('ui.flash', [
+                'message' => 'Ce produit est introuvable ou déjà dans la corbeille.',
+                'type' => 'danger',
+            ]);
+            $this->app->redirect('/gestion/produits');
+            return;
+        }
+
+        $this->session->set('ui.flash', [
+            'message' => 'Le produit a été placé dans la corbeille.',
+            'type' => 'success',
+        ]);
+        $this->app->redirect('/gestion/produits');
+    }
+
+    /**
      * @param array<string, mixed> $input
-     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie_id:int|null}|null $existant
-     * @return array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int}|string
+     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,stock?:int,categorie_id:int|null}|null $existant
+     * @return array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int,stock:int}|string
      */
     private function validerProduit(array $input, ?array $existant): array|string
     {
@@ -249,6 +282,7 @@ class ProduitController
             ? trim($input['description'])
             : '';
         $prixTexte = isset($input['prix']) && is_string($input['prix']) ? $input['prix'] : '';
+        $stockTexte = isset($input['stock']) && is_string($input['stock']) ? $input['stock'] : '';
         $categorieTexte = isset($input['categorie_id']) && is_string($input['categorie_id'])
             ? $input['categorie_id']
             : '';
@@ -256,12 +290,16 @@ class ProduitController
             ? $input['disponible']
             : '0';
         $prix = filter_var($prixTexte, FILTER_VALIDATE_FLOAT);
+        $stock = filter_var($stockTexte, FILTER_VALIDATE_INT);
 
         if ($nom === '' || strlen($nom) > 160) {
             return 'Le nom du produit est obligatoire (160 caractères maximum).';
         }
         if ($prix === false || !is_finite((float) $prix) || (float) $prix < 0) {
             return 'Saisissez un prix valide et positif ou nul.';
+        }
+        if ($stock === false || $stock < 0) {
+            return 'Saisissez un stock entier positif ou nul.';
         }
         if (!in_array($disponibleTexte, ['0', '1'], true)) {
             return 'La disponibilité du produit est invalide.';
@@ -283,11 +321,12 @@ class ProduitController
             'categorie_id' => $categorieId,
             'image' => $existant['image'] ?? null,
             'disponible' => (int) $disponibleTexte,
+            'stock' => (int) $stock,
         ];
     }
 
     /**
-     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,categorie_id:int|null}|null $produit
+     * @param array{id:int,nom:string,description:string|null,prix:float,image:string|null,disponible:int,stock?:int,categorie_id:int|null}|null $produit
      * @param array<string, mixed> $input
      * @param array<string, mixed> $utilisateur
      */
@@ -310,6 +349,7 @@ class ProduitController
                 'prix' => $this->inputString($input, 'prix', (string) ($produit['prix'] ?? '')),
                 'categorie_id' => $this->inputString($input, 'categorie_id', (string) ($produit['categorie_id'] ?? '')),
                 'disponible' => $this->inputString($input, 'disponible', (string) ($produit['disponible'] ?? 1)),
+                'stock' => $this->inputString($input, 'stock', (string) ($produit['stock'] ?? 0)),
             ],
             'categories' => $this->produitModel->trouverCategories(),
             'erreur' => $erreur,
@@ -388,7 +428,7 @@ class ProduitController
             return null;
         }
         if (!in_array($utilisateur['role'] ?? null, ['admin', 'gestionnaire'], true)) {
-            $this->app->halt(403, 'Accès interdit');
+            $this->erreur(403, 'Vous n’avez pas les droits pour accéder à cette page.');
             return null;
         }
 

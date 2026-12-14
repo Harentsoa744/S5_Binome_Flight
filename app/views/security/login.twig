@@ -14,7 +14,7 @@
         <div class="card shadow-sm">
             <div class="card-body p-4">
                 <h1 class="h3 mb-4">Connexion</h1>
-                <form id="formLogin" action="{{ base_url }}login" method="post">
+                <form id="formLogin" action="{{ base_url }}login" method="post" data-async-form>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     {% if flash %}
                         <div class="alert alert-{{ flash.type }}" role="alert" aria-live="polite">
@@ -35,4 +35,8 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_url }}js/login.js" defer></script>
 {% endblock %}

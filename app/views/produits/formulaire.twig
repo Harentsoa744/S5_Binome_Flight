@@ -3,13 +3,12 @@
 {% block title %}{% if produit %}Modifier{% else %}Ajouter{% endif %} un produit — Tia Tsaky{% endblock %}
 
 {% block body %}
-<nav aria-label="Fil d’Ariane" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
-        <li class="breadcrumb-item"><a href="{{ base_url }}{% if retour_gestion %}gestion/produits{% else %}produits{% if retour_query %}?{{ retour_query }}{% endif %}{% endif %}">{% if retour_gestion %}Gestion des produits{% else %}Produits{% endif %}</a></li>
-        <li class="breadcrumb-item active" aria-current="page">{% if produit %}Modifier le produit{% else %}Ajouter un produit{% endif %}</li>
-    </ol>
-</nav>
+{% set liste_url = base_url ~ (retour_gestion ? 'gestion/produits' : 'produits' ~ (retour_query ? '?' ~ retour_query : '')) %}
+{% include 'partials/fil_ariane.twig' with {'items': [
+    {'label': 'Accueil', 'url': base_url ~ 'home'},
+    {'label': retour_gestion ? 'Gestion des produits' : 'Produits', 'url': liste_url},
+    {'label': produit ? 'Modifier le produit' : 'Ajouter un produit'}
+]} %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
         <div class="card shadow-sm">
@@ -39,6 +38,11 @@
                             <label for="prix" class="form-label">Prix (Ar)</label>
                             <input id="prix" name="prix" type="number" min="0" step="0.01"
                                    class="form-control" required value="{{ form.prix }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="stock" class="form-label">Stock</label>
+                            <input id="stock" name="stock" type="number" min="0" step="1"
+                                   class="form-control" required value="{{ form.stock }}">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="categorie_id" class="form-label">Catégorie</label>

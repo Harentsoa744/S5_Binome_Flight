@@ -30,7 +30,7 @@ class ProduitModel
         string $ordre = 'asc'
     ): array {
         $parPage = max(1, $parPage);
-        $conditions = [];
+        $conditions = ['p.deleted_at IS NULL'];
         $params = [];
 
         if ($disponiblesSeulement) {
@@ -47,7 +47,7 @@ class ProduitModel
             $params[':cat'] = $categorieId;
         }
 
-        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $where = ' WHERE ' . implode(' AND ', $conditions);
         $countSql = 'SELECT COUNT(*) FROM produits p LEFT JOIN categories c ON c.id = p.categorie_id' . $where;
         $countStatement = $this->db->prepare($countSql);
         foreach ($params as $name => $value) {
@@ -69,7 +69,7 @@ class ProduitModel
         $orderBy = implode(' ' . $direction . ', ', $colonnesTri) . ' ' . $direction . ', p.id ASC';
 
         $sql = "
-            SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
+            SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible, p.stock,
                 c.nom AS categorie
             FROM produits p
             LEFT JOIN categories c ON c.id = p.categorie_id
@@ -100,10 +100,11 @@ class ProduitModel
     public function trouverTous(): array
     {
         $stmt = $this->db->query(
-            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
+            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible, p.stock,
                     c.nom AS categorie
              FROM produits p
              LEFT JOIN categories c ON c.id = p.categorie_id
+             WHERE p.deleted_at IS NULL
              ORDER BY c.nom, p.nom'
         );
         if ($stmt === false) {
@@ -131,8 +132,8 @@ class ProduitModel
     public function trouverParId(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT id, nom, description, prix, image, disponible, categorie_id
-             FROM produits WHERE id = :id LIMIT 1'
+            'SELECT id, nom, description, prix, image, disponible, stock, categorie_id
+             FROM produits WHERE id = :id AND deleted_at IS NULL LIMIT 1'
         );
         $stmt->execute([':id' => $id]);
         $produit = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -146,11 +147,11 @@ class ProduitModel
     public function trouverDetailParId(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible,
+            'SELECT p.id, p.nom, p.description, p.prix, p.image, p.disponible, p.stock,
                     c.nom AS categorie
              FROM produits p
              LEFT JOIN categories c ON c.id = p.categorie_id
-             WHERE p.id = :id
+             WHERE p.id = :id AND p.deleted_at IS NULL
              LIMIT 1'
         );
         $stmt->execute([':id' => $id]);
@@ -168,13 +169,13 @@ class ProduitModel
     }
 
     /**
-     * @param array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int} $produit
+     * @param array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int,stock:int} $produit
      */
     public function creer(array $produit): void
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO produits (nom, description, prix, categorie_id, image, disponible)
-             VALUES (:nom, :description, :prix, :categorie_id, :image, :disponible)'
+            'INSERT INTO produits (nom, description, prix, categorie_id, image, disponible, stock)
+             VALUES (:nom, :description, :prix, :categorie_id, :image, :disponible, :stock)'
         );
         $stmt->execute([
             ':nom' => $produit['nom'],
@@ -183,18 +184,19 @@ class ProduitModel
             ':categorie_id' => $produit['categorie_id'],
             ':image' => $produit['image'],
             ':disponible' => $produit['disponible'],
+            ':stock' => $produit['stock'],
         ]);
     }
 
     /**
-     * @param array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int} $produit
+     * @param array{nom:string,description:string,prix:float,categorie_id:int|null,image:string|null,disponible:int,stock:int} $produit
      */
     public function modifier(int $id, array $produit): void
     {
         $stmt = $this->db->prepare(
             'UPDATE produits
              SET nom = :nom, description = :description, prix = :prix,
-                 categorie_id = :categorie_id, image = :image, disponible = :disponible
+                 categorie_id = :categorie_id, image = :image, disponible = :disponible, stock = :stock
              WHERE id = :id'
         );
         $stmt->execute([
@@ -205,13 +207,69 @@ class ProduitModel
             ':categorie_id' => $produit['categorie_id'],
             ':image' => $produit['image'],
             ':disponible' => $produit['disponible'],
+            ':stock' => $produit['stock'],
         ]);
     }
 
     public function changerDisponibilite(int $id, int $disponible): bool
     {
-        $stmt = $this->db->prepare('UPDATE produits SET disponible = :disponible WHERE id = :id');
+        $stmt = $this->db->prepare(
+            'UPDATE produits SET disponible = :disponible WHERE id = :id AND deleted_at IS NULL'
+        );
 
         return $stmt->execute([':id' => $id, ':disponible' => $disponible]);
+    }
+
+    public function supprimerLogiquement(int $id): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE produits SET deleted_at = CURRENT_TIMESTAMP WHERE id = :id AND deleted_at IS NULL'
+        );
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function restaurer(int $id): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE produits SET deleted_at = NULL WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function supprimerDefinitivement(int $id): bool|string
+    {
+        $check = $this->db->prepare(
+            'SELECT deleted_at FROM produits WHERE id = :id LIMIT 1'
+        );
+        $check->execute([':id' => $id]);
+        $row = $check->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row) || $row['deleted_at'] === null) {
+            return 'Le produit doit être dans la corbeille avant sa suppression définitive.';
+        }
+
+        $reference = $this->db->prepare(
+            'SELECT 1 FROM order_lines WHERE product_id = :id LIMIT 1'
+        );
+        $reference->execute([':id' => $id]);
+        if ($reference->fetchColumn() !== false) {
+            return 'Suppression impossible : ce produit est référencé par une ou plusieurs ventes.';
+        }
+
+        $stmt = $this->db->prepare('DELETE FROM produits WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() === 1;
+    }
+
+    /** @return list<array{id:int,nom:string,prix:float,stock:int,image:string|null,deleted_at:string|null}> */
+    public function trouverCorbeilleProduits(): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, nom, prix, stock, image, deleted_at
+             FROM produits WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id DESC'
+        );
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }

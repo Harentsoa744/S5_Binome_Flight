@@ -93,3 +93,86 @@ Fichiers principaux :
 - app/views/gestion/dashboard.twig
 - public/js/dashboard.js
 - tests/Unit/CommandeModelTest.php
+
+## Étape 1 — Stock et contraintes
+
+Le stock est ajouté aux produits avec `stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)`.
+Le prix reste positif ou nul pour éviter une vente à montant négatif. Les clés étrangères
+préservent l'intégrité entre catégories, produits, utilisateurs et commandes : `ON DELETE RESTRICT`
+protège les utilisateurs référencés, `ON DELETE CASCADE` supprime les lignes d'une commande supprimée
+définitivement et `ON DELETE SET NULL` conserve l'historique des ventes si un produit est supprimé hors
+du blocage de référence. Les utilisateurs peuvent lire; les gestionnaires écrivent; les administrateurs
+ont tous les droits.
+
+## Étape 2 — Commandes et prix figés
+
+`CommandeModel::creer()` lit le prix courant du produit et copie `prix` dans
+`order_lines.unit_price` lors de l'insertion de chaque ligne. `recalculerTotal()` est appelé après
+ajout, modification de quantité ou suppression de ligne, puis réévalue la somme des produits. Cette copie
+évite qu'une modification ultérieure du prix modifie une vente passée.
+
+Les transitions autorisées sont brouillon vers validée, validée vers livrée, puis brouillon ou validée
+vers annulée. Un client ne peut modifier/supprimer que les lignes de ses propres brouillons.
+
+| Scénario | Résultat attendu | Couverture |
+|---|---|---|
+| Client ouvrant la commande d'un autre | 404/absence du détail | `CommandeModelTest::testOnlyOwnerCanModifyDraftLinesAndTotalIsRecalculated` |
+| Client utilisant une route gestionnaire | 403 | Contrôle niveau contrôleur |
+| Gestionnaire annulant | statut `cancelled` | `CommandeModelTest::testUnavailableProductsAreRejectedAndManagerStatusTransitionsAreRestricted` |
+| Non connecté | redirection `/login` | Contrôle niveau contrôleur |
+
+## Étape 4 — Formulaires complets
+
+| Formulaire | Champ | Règle côté client | Règle côté serveur | Message |
+|---|---|---|---|---|
+| Produit ajout/modification | nom | required, maxlength 160 | non vide, longueur <= 160 | Nom obligatoire (160 caractères maximum) |
+| Produit | prix | number, min 0, step 0.01 | flottant fini >= 0 <= 1 milliard | Prix invalide ou hors borne |
+| Produit | stock | number, min 0, step 1 | entier >= 0 | Stock entier positif ou nul |
+| Produit | categorie_id | liste des catégories | catégorie existante ou vide | Catégorie invalide |
+| Produit | image | JPEG/PNG/WebP, 2 Mo | MIME réel, dimensions et taille contrôlés | Format ou taille refusé |
+| Inscription | nom/email/password/confirmation | HTML requis + validations JS | longueur, email, mots de passe | Messages sous champ/flash |
+| Connexion | email/password | HTML requis + email JS | email valide et champs présents | Messages sous champ/JSON |
+| Profil | nom/email | HTML requis | nom 2–160, email <=254 valide | Erreur sous champ |
+| Mot de passe | ancien/nouveau/confirmation | HTML requis | ancien vérifié, nouveau >=8, égalité | Erreur sous champ |
+| Panier/ligne | quantite | number 1–99 | entier 1–99 et produit disponible | Quantité invalide |
+| Changement de rôle | role | liste blanche HTML | liste blanche côté serveur | Rôle invalide |
+
+## Étape 5 — Suppression logique et corbeille
+
+Les produits sont placés en corbeille avec `deleted_at`. Leur suppression définitive n'est autorisée
+pour l'administrateur que hors de toute ligne `order_lines.product_id`; sinon le message explique que
+l'historique des ventes doit être conservé. Les commandes annulées peuvent être placées en corbeille,
+restaurées ou supprimées définitivement par l'administrateur; la suppression définitive active les
+suppression en cascade des lignes. Les utilisateurs ne sont jamais supprimés dans cette version à cause
+de `customer_id ON DELETE RESTRICT`; les catégories n'ont aucune interface de suppression.
+
+## Étape 7 — Profil sécurisé
+
+Les routes `/profil` et `/profil/mot-de-passe` ignorent toute colonne `role`: les méthodes
+`UtilisateurModel::modifierProfil()` et `changerMotDePasse()` ne mettent jamais à jour cette colonne.
+Le test manuel consiste à ajouter `role=admin` au formulaire puis à constater un HTTP 400 et un rôle inchangé.
+
+## Étape 8 — Navigation, erreurs et retours
+
+Les écrans suivants utilisent le fil d'Ariane commun `partials/fil_ariane.twig`: produits détail/formulaire,
+commandes détail/panier/liste, profil, administrateur utilisateurs/corbeille, gestion produits/tableau de bord.
+Les messages utilisent l'icône ✓ ou ⚠, une couleur alert/success/danger et `role="alert"` ou `role="status"`.
+
+| Écran | Scénario | Retour arrière | Rafraîchissement | Résultat |
+|---|---|---|---|---|
+| Liste produits | filtre + détail + retour | À tester | À tester | |
+| Détail produit | consultation | À tester | À tester | |
+| Formulaire ajout | erreur puis F5, puis succès | À tester | À tester | |
+| Formulaire modification | modification puis F5 | À tester | À tester | |
+| Suppression produit | confirmation puis retour | À tester | À tester | |
+| Panier | ajout, modification, validation | À tester | À tester | |
+| Liste commandes | filtre + détail + retour | À tester | À tester | |
+| Détail commande | changement de statut + F5 | À tester | À tester | |
+| Tableau de bord | période + retour + F5 | À tester | À tester | |
+| Profil | modification + mot de passe + F5 | À tester | À tester | |
+| Corbeille | restaurer/supprimer | À tester | À tester | |
+| Admin utilisateurs | changement de rôle + F5 | À tester | À tester | |
+| Connexion/inscription | erreur + F5 | À tester | À tester | |
+| Déconnexion | bouton retour | À tester | À tester | |
+| URL inconnue | 404 | À tester | À tester | |
+| Accès refusé | 403 | À tester | À tester | |

@@ -25,6 +25,7 @@
                 {% if utilisateur and utilisateur.role is defined and utilisateur.role == 'admin' %}
                     <a class="nav-link" href="{{ base_url }}admin">Administration</a>
                     <a class="nav-link" href="{{ base_url }}admin/utilisateurs">Utilisateurs</a>
+                    <a class="nav-link" href="{{ base_url }}admin/corbeille">Corbeille</a>
                 {% endif %}
             </div>
             <div class="navbar-nav align-items-lg-center">

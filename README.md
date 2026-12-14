@@ -80,3 +80,9 @@ du plus faible au plus élevé. Nettoyez les données de test sur la copie avec
 Le même protocole peut être repris avec 1 000 puis 50 000 lignes. `LIKE '%mot%'` ne
 peut pas exploiter un préfixe d'index et peut imposer une lecture complète de la table;
 la pagination à 8 produits limite cependant les données renvoyées à l'affichage.
+
+## Configuration de production
+
+`.env.example` utilise `APP_ENV=production` et `APP_DEBUG=false`. `APP_DEBUG=true` ne doit
+être activé que pour le développement local. Le défaut de `app/config/config.php` est également
+`debug=false` afin de ne pas exposer les informations de débogage.

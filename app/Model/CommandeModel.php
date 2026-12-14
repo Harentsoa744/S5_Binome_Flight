@@ -38,7 +38,8 @@ class CommandeModel
             $commandeId = (int) $this->db->lastInsertId();
 
             $produitStatement = $this->db->prepare(
-                'SELECT id, nom, prix FROM produits WHERE id = :id AND disponible = 1'
+                'SELECT id, nom, prix FROM produits
+                 WHERE id = :id AND disponible = 1 AND deleted_at IS NULL'
             );
             $ligneStatement = $this->db->prepare(
                 'INSERT INTO order_lines (order_id, product_id, product_name, quantity, unit_price)
@@ -87,7 +88,8 @@ class CommandeModel
     public function trouverProduitsDuPanier(array $panier): array
     {
         $stmt = $this->db->prepare(
-            'SELECT id, nom, prix, image FROM produits WHERE id = :id AND disponible = 1'
+            'SELECT id, nom, prix, image FROM produits
+             WHERE id = :id AND disponible = 1 AND deleted_at IS NULL'
         );
         $produits = [];
         foreach ($panier as $id => $quantite) {
@@ -116,7 +118,9 @@ class CommandeModel
 
     public function produitDisponible(int $id): bool
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM produits WHERE id = :id AND disponible = 1');
+        $stmt = $this->db->prepare(
+            'SELECT 1 FROM produits WHERE id = :id AND disponible = 1 AND deleted_at IS NULL'
+        );
         $stmt->execute([':id' => $id]);
 
         return $stmt->fetchColumn() !== false;
@@ -151,7 +155,7 @@ class CommandeModel
         string $ordre,
         ?int $limite = null
     ): array {
-        $conditions = [];
+        $conditions = ['o.deleted_at IS NULL'];
         $params = [];
 
         if ($clientId !== null) {
@@ -175,7 +179,7 @@ class CommandeModel
             $params[':fin'] = $b['fin'];
         }
 
-        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $where = ' WHERE ' . implode(' AND ', $conditions);
         $tris = [
             'id' => 'o.id',
             'date' => 'o.created_at',
@@ -231,7 +235,8 @@ class CommandeModel
                     SUM(CASE WHEN status = 'validated' THEN 1 ELSE 0 END) AS validees,
                     SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
              FROM orders
-             WHERE created_at >= :debut AND created_at < :fin"
+             WHERE deleted_at IS NULL
+               AND created_at >= :debut AND created_at < :fin"
         );
         $periodeStatement->execute([
             ':debut' => $debutUtc,
@@ -244,7 +249,8 @@ class CommandeModel
         $jourStatement = $this->db->prepare(
             'SELECT COUNT(*) AS dujour
              FROM orders
-             WHERE created_at >= :debut AND created_at < :fin'
+             WHERE deleted_at IS NULL
+               AND created_at >= :debut AND created_at < :fin'
         );
         $jourStatement->execute([
             ':debut' => $jourDebutUtc,
@@ -257,7 +263,8 @@ class CommandeModel
                     COUNT(*) AS commandes,
                     SUM(CASE WHEN status = 'delivered' THEN total ELSE 0 END) AS chiffre_affaires
              FROM orders
-             WHERE created_at >= :debut AND created_at < :fin
+             WHERE deleted_at IS NULL
+               AND created_at >= :debut AND created_at < :fin
              GROUP BY date(created_at, '+3 hours')
              ORDER BY jour ASC"
         );
@@ -309,7 +316,7 @@ class CommandeModel
                        o.created_at, o.status, o.total
                 FROM orders o
                 JOIN utilisateurs u ON u.id = o.customer_id
-                WHERE o.id = :id';
+                WHERE o.id = :id AND o.deleted_at IS NULL';
         $params = [':id' => $id];
         if ($clientId !== null) {
             $sql .= ' AND o.customer_id = :customer_id';
@@ -463,6 +470,57 @@ class CommandeModel
         );
 
         return $stmt->execute([':id' => $commandeId]) && $stmt->rowCount() === 1;
+    }
+
+    public function supprimerLogiquement(int $commandeId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE orders SET deleted_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND status = 'cancelled' AND deleted_at IS NULL"
+        );
+        $stmt->execute([':id' => $commandeId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function restaurer(int $commandeId): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE orders SET deleted_at = NULL
+             WHERE id = :id AND deleted_at IS NOT NULL'
+        );
+        $stmt->execute([':id' => $commandeId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function supprimerDefinitivement(int $commandeId): bool|string
+    {
+        $check = $this->db->prepare(
+            'SELECT deleted_at FROM orders WHERE id = :id LIMIT 1'
+        );
+        $check->execute([':id' => $commandeId]);
+        $row = $check->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row) || $row['deleted_at'] === null) {
+            return 'La commande doit être dans la corbeille avant sa suppression définitive.';
+        }
+
+        $stmt = $this->db->prepare('DELETE FROM orders WHERE id = :id');
+        $stmt->execute([':id' => $commandeId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    /** @return list<array{id:int,customer_id:int,customer_name:string,status:string,total:float,deleted_at:string|null}> */
+    public function trouverCorbeilleCommandes(): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT o.id, o.customer_id, u.nom AS customer_name,
+                    o.status, o.total, o.deleted_at
+             FROM orders o
+             JOIN utilisateurs u ON u.id = o.customer_id
+             WHERE o.deleted_at IS NOT NULL
+             ORDER BY o.deleted_at DESC, o.id DESC'
+        );
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     private function recalculerTotal(int $commandeId): void

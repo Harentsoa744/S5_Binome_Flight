@@ -8,6 +8,7 @@
         const requestUrl = new URL(url, window.location.href);
         requestUrl.searchParams.set('fragment', '1');
         results.setAttribute('aria-busy', 'true');
+        results.classList.add('opacity-50');
         const status = document.createElement('div');
         status.className = 'alert alert-info d-flex align-items-center gap-2';
         status.setAttribute('role', 'status');
@@ -41,6 +42,7 @@
             results.append(alert);
         } finally {
             results.setAttribute('aria-busy', 'false');
+            results.classList.remove('opacity-50');
             status.remove();
         }
     };

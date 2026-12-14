@@ -3,13 +3,12 @@
 {% block title %}{{ produit.nom }} — Tia Tsaky{% endblock %}
 
 {% block body %}
-<nav aria-label="Fil d’Ariane" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
-        <li class="breadcrumb-item"><a href="{{ base_url }}{% if retour_gestion %}gestion/produits{% else %}produits{% if retour_query %}?{{ retour_query }}{% endif %}{% endif %}">{% if retour_gestion %}Gestion des produits{% else %}Produits{% endif %}</a></li>
-        <li class="breadcrumb-item active" aria-current="page">{{ produit.nom }}</li>
-    </ol>
-</nav>
+{% set liste_url = base_url ~ (retour_gestion ? 'gestion/produits' : 'produits' ~ (retour_query ? '?' ~ retour_query : '')) %}
+{% include 'partials/fil_ariane.twig' with {'items': [
+    {'label': 'Accueil', 'url': base_url ~ 'home'},
+    {'label': retour_gestion ? 'Gestion des produits' : 'Produits', 'url': liste_url},
+    {'label': produit.nom}
+]} %}
 <article class="card shadow-sm">
     <div class="row g-0">
         <div class="col-lg-6">
@@ -29,6 +28,9 @@
                 {% endif %}
                 <h1 class="mb-3">{{ produit.nom }}</h1>
                 <p class="prix fs-3">{{ produit.prix|number_format(0, ',', ' ') }} Ar</p>
+                {% if utilisateur and utilisateur.role is defined and utilisateur.role in ['admin', 'gestionnaire'] %}
+                    <p class="text-muted mb-2">Stock : {{ produit.stock }}</p>
+                {% endif %}
                 {% if produit.disponible == 1 %}
                     <span class="badge text-bg-success mb-3">Disponible</span>
                 {% else %}

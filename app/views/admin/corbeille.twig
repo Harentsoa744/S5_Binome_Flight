@@ -1,0 +1,78 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Corbeille — Tia Tsaky{% endblock %}
+
+{% block body %}
+{% include 'partials/fil_ariane.twig' with {'items': [
+    {'label': 'Accueil', 'url': base_url ~ 'home'},
+    {'label': 'Administration', 'url': base_url ~ 'admin'},
+    {'label': 'Corbeille'}
+]} %}
+
+<h1 class="h3 mb-4">Corbeille</h1>
+
+<section class="card shadow-sm mb-4" aria-labelledby="titre-produits-corbeille">
+    <div class="card-header"><h2 class="h5 mb-0" id="titre-produits-corbeille">Produits supprimés</h2></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Produit</th><th>Prix</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for produit in produits %}
+                <tr>
+                    <td>{{ produit.nom }}</td>
+                    <td>{{ produit.prix|number_format(0, ',', ' ') }} Ar</td>
+                    <td>
+                        <div class="d-flex gap-2">
+                            <form action="{{ base_url }}admin/corbeille/produits/{{ produit.id }}/restaurer" method="post">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-outline-success btn-sm" type="submit">Restaurer</button>
+                            </form>
+                            <form action="{{ base_url }}admin/corbeille/produits/{{ produit.id }}/supprimer-definitivement"
+                                  method="post" data-confirm-submit="Supprimer définitivement ce produit ?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-outline-danger btn-sm" type="submit">Supprimer définitivement</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="3" class="text-center text-muted py-4">La corbeille est vide. Aucun produit n’est supprimé actuellement.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card shadow-sm" aria-labelledby="titre-commandes-corbeille">
+    <div class="card-header"><h2 class="h5 mb-0" id="titre-commandes-corbeille">Commandes supprimées</h2></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Commande</th><th>Client</th><th>Total</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for commande in commandes %}
+                <tr>
+                    <td>#{{ commande.id }}</td>
+                    <td>{{ commande.customer_name }}</td>
+                    <td>{{ commande.total|number_format(0, ',', ' ') }} Ar</td>
+                    <td>
+                        <div class="d-flex gap-2">
+                            <form action="{{ base_url }}admin/corbeille/commandes/{{ commande.id }}/restaurer" method="post">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-outline-success btn-sm" type="submit">Restaurer</button>
+                            </form>
+                            <form action="{{ base_url }}admin/corbeille/commandes/{{ commande.id }}/supprimer-definitivement"
+                                  method="post" data-confirm-submit="Supprimer définitivement cette commande ?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-outline-danger btn-sm" type="submit">Supprimer définitivement</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">La corbeille est vide. Aucune commande n’est supprimée actuellement.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

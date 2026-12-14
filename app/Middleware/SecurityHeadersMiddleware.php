@@ -52,5 +52,6 @@ class SecurityHeadersMiddleware
             'max-age=31536000; includeSubDomains; preload'
         );
         $response->header('Permissions-Policy', 'geolocation=()');
+        $response->header('Cache-Control', 'no-store');
     }
 }

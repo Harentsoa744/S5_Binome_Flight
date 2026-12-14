@@ -27,10 +27,21 @@ class ProduitModelTest extends TestCase
                 prix REAL NOT NULL,
                 categorie_id INTEGER NULL,
                 image TEXT NULL,
-                disponible INTEGER NOT NULL
+                disponible INTEGER NOT NULL,
+                stock INTEGER NOT NULL DEFAULT 0,
+                deleted_at TEXT NULL
             )'
         );
         $this->db->query("INSERT INTO categories (id, nom) VALUES (1, 'Plats')");
+        $this->db->query(
+            'CREATE TABLE order_lines (
+                id INTEGER PRIMARY KEY,
+                product_id INTEGER NULL,
+                product_name TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                unit_price REAL NOT NULL
+            )'
+        );
         $this->model = new ProduitModel($this->db);
     }
 
@@ -83,6 +94,7 @@ class ProduitModelTest extends TestCase
             'categorie_id' => 1,
             'image' => null,
             'disponible' => 1,
+            'stock' => 10,
         ]);
 
         self::assertTrue($this->model->changerDisponibilite(1, 0));
@@ -134,6 +146,36 @@ class ProduitModelTest extends TestCase
         self::assertSame([], $this->model->trouverPage(1, 8, true, 'introuvable')['produits']);
     }
 
+    public function testLogicalDeletionFiltersListsAndHardDeleteRules(): void
+    {
+        $this->model->creer([
+            'nom' => 'Produit corbeille',
+            'description' => '',
+            'prix' => 5000.0,
+            'categorie_id' => 1,
+            'image' => null,
+            'disponible' => 1,
+            'stock' => 5,
+        ]);
+
+        self::assertTrue($this->model->supprimerLogiquement(1));
+        self::assertNull($this->model->trouverDetailParId(1));
+        self::assertSame(0, $this->model->trouverPage(1)['total']);
+        self::assertCount(0, $this->model->trouverTous());
+        self::assertCount(1, $this->model->trouverCorbeilleProduits());
+
+        self::assertTrue($this->model->restaurer(1));
+        self::assertNotNull($this->model->trouverDetailParId(1));
+
+        self::assertTrue($this->model->supprimerLogiquement(1));
+        $this->db->exec("INSERT INTO order_lines (product_id, product_name, quantity, unit_price)
+                         VALUES (1, 'Produit corbeille', 1, 5000)");
+        self::assertIsString($this->model->supprimerDefinitivement(1));
+
+        $this->db->exec('DELETE FROM order_lines');
+        self::assertTrue($this->model->supprimerDefinitivement(1));
+    }
+
     public function testCreateAndUpdatePersistProductImage(): void
     {
         $this->model->creer([
@@ -143,6 +185,7 @@ class ProduitModelTest extends TestCase
             'categorie_id' => 1,
             'image' => 'produits/ravitoto.jpg',
             'disponible' => 1,
+            'stock' => 10,
         ]);
         $produit = $this->model->trouverParId(1);
         self::assertNotNull($produit);
@@ -155,6 +198,7 @@ class ProduitModelTest extends TestCase
             'categorie_id' => 1,
             'image' => 'produits/ravitoto-special.jpg',
             'disponible' => 0,
+            'stock' => 10,
         ]);
 
         $produitModifie = $this->model->trouverParId(1);

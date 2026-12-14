@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS produits (
     disponible INTEGER NOT NULL DEFAULT 1
         CHECK (disponible IN (0, 1)),   
     image TEXT NULL,
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    deleted_at TEXT NULL,
     FOREIGN KEY (categorie_id)
         REFERENCES categories(id)
 );
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS orders (
     status TEXT NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
     total REAL NOT NULL DEFAULT 0 CHECK (total >= 0),
+    deleted_at TEXT NULL,
     FOREIGN KEY (customer_id)
         REFERENCES utilisateurs(id) ON DELETE RESTRICT
 );

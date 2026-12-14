@@ -153,6 +153,32 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
     return $container->create($class, $params);
 });
 
+$pageErreur = function (int $code, string $message) use ($twig, $session): string {
+    $titres = [
+        400 => 'Requête invalide',
+        403 => 'Accès refusé',
+        404 => 'Page introuvable',
+        500 => 'Une erreur est survenue',
+    ];
+    return $twig->render('erreur.twig', [
+        'code' => $code,
+        'titre' => $titres[$code] ?? 'Une erreur est survenue',
+        'message' => $message,
+        'utilisateur' => $session->get('utilisateur'),
+        'csrf_token' => $session->get('security.csrf_token'),
+    ]);
+};
+
+$app->map('notFound', function () use ($app, $pageErreur) {
+    $app->response()->status(404);
+    $app->response()->write($pageErreur(404, 'La page demandée est introuvable.'));
+});
+
+$app->map('error', function (\Throwable $e) use ($app, $pageErreur) {
+    $app->response()->status(500);
+    $app->response()->write($pageErreur(500, 'Une erreur inattendue est survenue.'));
+});
+
 // Helper for non-route code: $app->make(SomeClass::class)
 $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);

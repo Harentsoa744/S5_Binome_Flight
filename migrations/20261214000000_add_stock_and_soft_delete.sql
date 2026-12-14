@@ -1,0 +1,3 @@
+ALTER TABLE produits ADD COLUMN stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0);
+ALTER TABLE produits ADD COLUMN deleted_at TEXT NULL;
+ALTER TABLE orders ADD COLUMN deleted_at TEXT NULL;

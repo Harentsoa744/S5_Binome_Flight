@@ -3,12 +3,10 @@
 {% block title %}Mon profil — Tia Tsaky{% endblock %}
 
 {% block body %}
-<nav aria-label="Fil d’Ariane" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{{ base_url }}home">Accueil</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Mon profil</li>
-    </ol>
-</nav>
+{% include 'partials/fil_ariane.twig' with {'items': [
+    {'label': 'Accueil', 'url': base_url ~ 'home'},
+    {'label': 'Mon profil'}
+]} %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
         <h1 class="mb-4">Mon profil</h1>
