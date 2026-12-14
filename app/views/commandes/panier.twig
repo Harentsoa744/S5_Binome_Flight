@@ -54,9 +54,15 @@
             </table>
         </div>
     </div>
-    <form action="{{ base_url }}commandes" method="post" class="mt-3 text-end">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-primaire">Confirmer la commande</button>
-    </form>
+    <div class="mt-3 text-end" data-offline-checkout>
+        <p class="small text-muted mb-2" data-network-status role="status" aria-live="polite"></p>
+        <form action="{{ base_url }}commandes" method="post" class="d-inline" data-offline-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="request_key" value="{{ request_key }}">
+            <button type="submit" class="btn btn-primaire">Confirmer la commande</button>
+            <p class="alert alert-danger mt-3 text-start" data-network-error role="alert" hidden></p>
+            <button type="button" class="btn btn-outline-primary mt-2" data-retry-submit hidden>Réessayer</button>
+        </form>
+    </div>
 {% endif %}
 {% endblock %}

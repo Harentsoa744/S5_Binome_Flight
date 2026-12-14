@@ -37,6 +37,7 @@ class CommandeController
             'produits' => $produits,
             'total' => $total,
             'csrf_token' => $this->csrfToken(),
+            'request_key' => bin2hex(random_bytes(32)),
             'utilisateur' => $this->session->get('utilisateur'),
         ]);
     }
@@ -134,15 +135,19 @@ class CommandeController
             return;
         }
 
-        $panier = $this->panierSession();
-        if ($panier === []) {
-            $this->definirFlash('Votre panier est vide.', 'danger');
-            $this->app->redirect('/panier');
+        $input = $this->app->request()->data->getData();
+        $requestKey = $input['request_key'] ?? null;
+        if (!is_string($requestKey) || !preg_match('/\A[a-f0-9]{64}\z/', $requestKey)) {
+            $this->erreur(400, 'La demande de commande est invalide. Rechargez la page et réessayez.');
             return;
         }
 
         try {
-            $commandeId = $this->commandeModel->creer((int) $utilisateur['id'], $panier);
+            $commandeId = $this->commandeModel->creer(
+                (int) $utilisateur['id'],
+                $this->panierSession(),
+                $requestKey
+            );
         } catch (\DomainException $exception) {
             $this->definirFlash($exception->getMessage(), 'danger');
             $this->app->redirect('/panier');

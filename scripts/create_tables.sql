@@ -46,9 +46,13 @@ CREATE TABLE IF NOT EXISTS orders (
         CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
     total REAL NOT NULL DEFAULT 0 CHECK (total >= 0),
     deleted_at TEXT NULL,
+    request_key TEXT NULL,
     FOREIGN KEY (customer_id)
         REFERENCES utilisateurs(id) ON DELETE RESTRICT
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_request_key
+    ON orders(request_key);
 
 CREATE TABLE IF NOT EXISTS order_lines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,3 +81,11 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
 CREATE INDEX IF NOT EXISTS idx_password_resets_email_created
     ON password_resets(email, created_at);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    content TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);

@@ -52,6 +52,7 @@ class CommandeModelTest extends TestCase
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 status TEXT NOT NULL DEFAULT 'draft',
                 total REAL NOT NULL DEFAULT 0,
+                request_key TEXT NULL UNIQUE,
                 deleted_at TEXT NULL,
                 FOREIGN KEY (customer_id) REFERENCES utilisateurs(id)
             )"
@@ -86,6 +87,17 @@ class CommandeModelTest extends TestCase
         $updated = self::requireDetail($this->model->trouverDetail($commandeId));
         self::assertEquals(23500, $updated['commande']['total']);
         self::assertEquals(8000, $updated['lignes'][0]['unit_price']);
+    }
+
+    public function testRepeatingTheSameRequestKeyReturnsTheExistingOrder(): void
+    {
+        $requestKey = str_repeat('a', 64);
+
+        $firstId = $this->model->creer(1, [1 => 2], $requestKey);
+        $retryId = $this->model->creer(1, [], $requestKey);
+
+        self::assertSame($firstId, $retryId);
+        self::assertCount(1, $this->model->trouverPourClient(1));
     }
 
     public function testOnlyOwnerCanModifyDraftLinesAndTotalIsRecalculated(): void

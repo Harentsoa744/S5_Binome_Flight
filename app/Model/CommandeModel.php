@@ -23,18 +23,37 @@ class CommandeModel
     /**
      * @param array<int, int> $panier Product ID => quantity
      */
-    public function creer(int $clientId, array $panier): int
+    public function creer(int $clientId, array $panier, ?string $requestKey = null): int
     {
-        if ($clientId < 1 || $panier === []) {
+        if ($clientId < 1) {
             throw new \InvalidArgumentException('Le panier est vide ou invalide.');
+        }
+
+        if ($requestKey !== null) {
+            if (!preg_match('/\A[a-f0-9]{64}\z/', $requestKey)) {
+                throw new \InvalidArgumentException('La clé de demande est invalide.');
+            }
+
+            $commandeExistante = $this->trouverCommandeParCle($requestKey, $clientId);
+            if ($commandeExistante !== null) {
+                return $commandeExistante;
+            }
+        }
+
+        if ($panier === []) {
+            throw new \DomainException('Votre panier est vide.');
         }
 
         $this->db->beginTransaction();
         try {
             $commande = $this->db->prepare(
-                "INSERT INTO orders (customer_id, status, total) VALUES (:customer_id, 'draft', 0)"
+                "INSERT INTO orders (customer_id, status, total, request_key)
+                 VALUES (:customer_id, 'draft', 0, :request_key)"
             );
-            $commande->execute([':customer_id' => $clientId]);
+            $commande->execute([
+                ':customer_id' => $clientId,
+                ':request_key' => $requestKey,
+            ]);
             $commandeId = (int) $this->db->lastInsertId();
 
             $produitStatement = $this->db->prepare(
@@ -74,8 +93,33 @@ class CommandeModel
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
+
+            if ($requestKey !== null) {
+                $commandeExistante = $this->trouverCommandeParCle($requestKey, $clientId);
+                if ($commandeExistante !== null) {
+                    return $commandeExistante;
+                }
+            }
+
             throw $exception;
         }
+    }
+
+    private function trouverCommandeParCle(string $requestKey, int $clientId): ?int
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, customer_id FROM orders WHERE request_key = :request_key'
+        );
+        $stmt->execute([':request_key' => $requestKey]);
+        $commande = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($commande)) {
+            return null;
+        }
+        if ((int) $commande['customer_id'] !== $clientId) {
+            throw new \DomainException('La clé de demande a déjà été utilisée.');
+        }
+
+        return (int) $commande['id'];
     }
 
     /**
