@@ -20,6 +20,7 @@ return [
         // Use '/' for app root, or a subpath like '/myapp' / '/myapp/'.
         'base_url' => '/',
         'timezone' => 'UTC',
+        'url' => 'http://localhost:8000',
     ],
     'database' => [
         // sqlite (default — works after create-project with no MySQL)

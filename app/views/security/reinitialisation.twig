@@ -1,0 +1,46 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Nouveau mot de passe — Tia Tsaky{% endblock %}
+
+{% block body %}
+{% include 'partials/fil_ariane.twig' with {'items': [
+    {'label': 'Accueil', 'url': base_url ~ 'home'},
+    {'label': 'Mot de passe oublié', 'url': base_url ~ 'mot-de-passe-oublie'},
+    {'label': 'Nouveau mot de passe'}
+]} %}
+<div class="row justify-content-center align-items-center py-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4">Créer un nouveau mot de passe</h1>
+                <form action="{{ base_url }}reinitialisation/{{ jeton }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-3">
+                        <label for="nouveau_mot_de_passe" class="form-label">Nouveau mot de passe</label>
+                        <input id="nouveau_mot_de_passe" name="nouveau_mot_de_passe" type="password"
+                               minlength="8" required autocomplete="new-password"
+                               class="form-control{% if erreurs.nouveau_mot_de_passe is defined %} is-invalid{% endif %}">
+                        {% if erreurs.nouveau_mot_de_passe is defined %}
+                            <div id="nouveau_mot_de_passe-erreur" class="invalid-feedback" aria-live="polite">
+                                {{ erreurs.nouveau_mot_de_passe }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmation_mot_de_passe" class="form-label">Confirmer le mot de passe</label>
+                        <input id="confirmation_mot_de_passe" name="confirmation_mot_de_passe" type="password"
+                               minlength="8" required autocomplete="new-password"
+                               class="form-control{% if erreurs.confirmation_mot_de_passe is defined %} is-invalid{% endif %}">
+                        {% if erreurs.confirmation_mot_de_passe is defined %}
+                            <div id="confirmation_mot_de_passe-erreur" class="invalid-feedback" aria-live="polite">
+                                {{ erreurs.confirmation_mot_de_passe }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primaire w-100">Enregistrer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

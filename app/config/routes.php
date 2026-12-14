@@ -35,6 +35,10 @@ $router->group('', function (Router $router) use ($config) {
     $router->get('/inscription', [SecurityController::class, 'inscriptionForm']);
     $router->post('/inscription', [SecurityController::class, 'inscription']);
     $router->post('/login', [SecurityController::class, 'login']);
+    $router->get('/mot-de-passe-oublie', [SecurityController::class, 'motDePasseOublieForm']);
+    $router->post('/mot-de-passe-oublie', [SecurityController::class, 'motDePasseOublie']);
+    $router->get('/reinitialisation/@jeton:[0-9a-f]+', [SecurityController::class, 'reinitialisationForm']);
+    $router->post('/reinitialisation/@jeton:[0-9a-f]+', [SecurityController::class, 'reinitialiser']);
     $router->post('/logout', [SecurityController::class, 'logout']);
     $router->get('/profil', [SecurityController::class, 'profil']);
     $router->post('/profil', [SecurityController::class, 'modifierProfil']);

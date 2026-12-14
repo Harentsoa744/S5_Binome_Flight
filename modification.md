@@ -176,3 +176,44 @@ Les messages utilisent l'icône ✓ ou ⚠, une couleur alert/success/danger et 
 | Déconnexion | bouton retour | À tester | À tester | |
 | URL inconnue | 404 | À tester | À tester | |
 | Accès refusé | 403 | À tester | À tester | |
+
+## Mot de passe oublié
+
+Le délai de 30 minutes permet à un e-mail retardé d'être encore utilisé tout en limitant
+la durée d'exposition d'un jeton intercepté. Le jeton est un nombre aléatoire de 32 octets
+transformé en chaîne hexadécimale de 64 caractères; seule son empreinte SHA-256 est stockée.
+Cette empreinte suffit à retrouver directement le jeton sans conserver sa valeur en clair.
+SHA-256 convient ici parce que le jeton contient déjà 256 bits d'entropie, contrairement à
+un mot de passe humain.
+
+L'envoi est simulé dans `app/log/mails.log`, faute de serveur de messagerie et d'identifiants
+SMTP dans l'environnement. Pour passer à un envoi réel en production, remplacer `LogMailer`
+par une implémentation SMTP/API dont les identifiants sont lus depuis `.env`; `LogMailer`
+doit rester remplacé sans modifier les contrôleurs ni les règles métier.
+
+À la demande, 32 octets aléatoires sont générés, leur empreinte SHA-256 et une expiration à
++30 minutes sont enregistrées, et les jetons précédents non utilisés sont invalidés.
+Au clic, le lien n'est accepté que si l'empreinte existe, `used_at IS NULL` et
+`expires_at > maintenant`; sinon un message neutre est affiché. À la validation, un seul
+`UPDATE ... WHERE token_hash = ... AND used_at IS NULL AND expires_at > ...` consomme le jeton
+dans la même transaction que le changement de mot de passe, donc un second usage échoue,
+même simultanément.
+
+La limite est de trois demandes par adresse e-mail sur une fenêtre glissante d'une heure,
+toutes les adresses saisies étant comptées, existantes ou inconnues. Le message reste identique
+dans les cas de compte existant ou inconnu. Les sessions déjà ouvertes ne sont pas fermées après
+le changement de mot de passe, le temps de réponse peut légèrement varier selon l'existence du
+compte, aucune limite par adresse IP n'est appliquée, et les anciennes lignes ne sont pas purgées.
+
+| Scénario | Attendu | Résultat |
+|---|---|---|
+| Demande avec adresse existante | Message neutre de 30 minutes | |
+| Demande avec adresse inconnue | Message identique à l'adresse existante | |
+| Présence du mail dans app/log/mails.log | Mail présent seulement pour l'adresse existante | |
+| Ouverture du lien | Formulaire de nouveau mot de passe | |
+| Mot de passe trop court | Erreur sous le champ; lien toujours valable | |
+| Changement réussi puis connexion | Nouveau mot accepté; ancien refusé | |
+| Réutilisation du lien | Lien refusé | |
+| Lien expiré | Message neutre; date modifiée sur une copie de la base | |
+| 4e demande dans l'heure | Message de limite atteinte | |
+| `/reinitialisation/abc` | Message neutre | |

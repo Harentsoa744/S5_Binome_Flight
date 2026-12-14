@@ -47,5 +47,6 @@ class SecurityHeadersMiddlewareTest extends TestCase
         $this->assertSame('nosniff', $headers['X-Content-Type-Options']);
         $this->assertArrayHasKey('Strict-Transport-Security', $headers);
         $this->assertSame('no-store', $headers['Cache-Control']);
+        $this->assertSame('no-referrer', $headers['Referrer-Policy']);
     }
 }

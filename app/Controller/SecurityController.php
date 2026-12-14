@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\UtilisateurModel;
+use App\Model\ReinitialisationModel;
 use App\Utils\Config;
+use App\Utils\LogMailer;
 use flight\Engine;
 use flight\Session;
 use PDOException;
@@ -16,16 +18,26 @@ class SecurityController
     private Engine $app;
     private Session $session;
     private UtilisateurModel $utilisateurModel;
+    private Config $config;
+    private ReinitialisationModel $reinitialisationModel;
+    private LogMailer $mailer;
 
     private const CSRF_SESSION_KEY = 'security.csrf_token';
     private const FLASH_SESSION_KEY = 'security.flash';
     private const PROFILE_FLASH_SESSION_KEY = 'security.profile_flash';
+    private const MESSAGE_DEMANDE =
+        'Si un compte existe pour cette adresse, un lien de réinitialisation vient d’être envoyé. Il est valable 30 minutes.';
+    private const MESSAGE_LIEN_INVALIDE =
+        'Ce lien de réinitialisation est invalide ou n’est plus disponible.';
 
     public function __construct(Engine $app, Config $config, Session $session)
     {
         $this->app = $app;
         $this->session = $session;
+        $this->config = $config;
         $this->utilisateurModel = new UtilisateurModel($config);
+        $this->reinitialisationModel = new ReinitialisationModel($config);
+        $this->mailer = new LogMailer();
     }
 
     public function loginForm(): void
@@ -59,6 +71,180 @@ class SecurityController
             'email' => $flash['email'] ?? '',
             'utilisateur' => null,
         ]);
+    }
+
+    public function motDePasseOublieForm(): void
+    {
+        if ($this->estConnecte()) {
+            $this->app->redirect('/profil');
+            return;
+        }
+
+        $flash = $this->consumeFlash();
+        $this->app->render('security/mot_de_passe_oublie', [
+            'csrf_token' => $this->csrfToken(),
+            'flash' => $flash,
+            'email' => $flash['email'] ?? '',
+            'utilisateur' => null,
+        ]);
+    }
+
+    public function motDePasseOublie(): void
+    {
+        $email = strtolower(trim($this->postString('email')));
+
+        if (!$this->hasValidCsrfToken()) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                'Jeton de sécurité invalide. Rechargez la page.'
+            );
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                'Adresse email invalide.',
+                'danger',
+                '',
+                $email
+            );
+            return;
+        }
+
+        if ($this->reinitialisationModel->limiteAtteinte($email)) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                'Trop de demandes. Réessayez dans une heure.',
+                'danger',
+                '',
+                $email
+            );
+            return;
+        }
+
+        $utilisateur = $this->utilisateurModel->trouverParEmail($email);
+        try {
+            $jeton = $this->reinitialisationModel->enregistrerDemande(
+                $email,
+                $utilisateur !== null ? (int) $utilisateur['id'] : null
+            );
+
+            if ($jeton !== null) {
+                $baseUrl = rtrim(
+                    (string) $this->config->get('app.url', 'http://localhost:8000'),
+                    '/'
+                );
+                $lien = $baseUrl . '/' . ltrim($this->config->baseUrl(), '/') .
+                    'reinitialisation/' . $jeton;
+                $nom = $utilisateur !== null ? (string) $utilisateur['nom'] : '';
+                $corps = "Bonjour " . $nom . ",\n\n"
+                    . "Vous avez demandé la réinitialisation de votre mot de passe.\n"
+                    . "Lien : " . $lien . "\n"
+                    . "Ce lien est valable 30 minutes et utilisable une seule fois.\n"
+                    . "Ignorez ce message si vous n’êtes pas à l’origine de cette demande.";
+                $this->mailer->envoyer(
+                    $email,
+                    'Réinitialisation de votre mot de passe',
+                    $corps
+                );
+            }
+        } catch (\Throwable) {
+            // Le résultat reste volontairement neutre.
+        }
+
+        $this->flashAndRedirect(
+            '/mot-de-passe-oublie',
+            self::MESSAGE_DEMANDE,
+            'success',
+            '',
+            $email
+        );
+    }
+
+    public function reinitialisationForm(string $jeton): void
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $jeton) !== 1
+            || !$this->reinitialisationModel->jetonValide($jeton)
+        ) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                self::MESSAGE_LIEN_INVALIDE
+            );
+            return;
+        }
+
+        $this->app->render('security/reinitialisation', [
+            'csrf_token' => $this->csrfToken(),
+            'jeton' => $jeton,
+            'erreurs' => [],
+            'utilisateur' => null,
+        ]);
+    }
+
+    public function reinitialiser(string $jeton): void
+    {
+        if (!$this->hasValidCsrfToken()) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                'Jeton de sécurité invalide. Rechargez la page.'
+            );
+            return;
+        }
+
+        if (preg_match('/^[0-9a-f]{64}$/', $jeton) !== 1
+            || !$this->reinitialisationModel->jetonValide($jeton)
+        ) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                self::MESSAGE_LIEN_INVALIDE
+            );
+            return;
+        }
+
+        $nouveau = $this->postString('nouveau_mot_de_passe');
+        $confirmation = $this->postString('confirmation_mot_de_passe');
+        $erreurs = [];
+
+        if (strlen($nouveau) < 8) {
+            $erreurs['nouveau_mot_de_passe'] =
+                'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+        }
+        if ($nouveau !== $confirmation) {
+            $erreurs['confirmation_mot_de_passe'] =
+                'Les mots de passe ne correspondent pas.';
+        }
+
+        if ($erreurs !== []) {
+            $this->app->response()->status(422);
+            $this->app->render('security/reinitialisation', [
+                'csrf_token' => $this->csrfToken(),
+                'jeton' => $jeton,
+                'erreurs' => $erreurs,
+                'utilisateur' => null,
+            ]);
+            return;
+        }
+
+        try {
+            $reinitialise = $this->reinitialisationModel->reinitialiser($jeton, $nouveau);
+        } catch (\Throwable) {
+            $reinitialise = false;
+        }
+
+        if (!$reinitialise) {
+            $this->flashAndRedirect(
+                '/mot-de-passe-oublie',
+                self::MESSAGE_LIEN_INVALIDE
+            );
+            return;
+        }
+
+        $this->flashAndRedirect(
+            '/login',
+            'Mot de passe modifié. Vous pouvez vous connecter.',
+            'success'
+        );
     }
 
     public function inscription(): void

@@ -41,6 +41,7 @@ class ConfigTest extends TestCase
         $env = [
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
+            'APP_URL' => 'https://example.test',
             'DB_HOST' => 'db.internal',
             'DB_PASSWORD' => 'secret',
             'IGNORED_VAR' => 'nope',
@@ -53,6 +54,7 @@ class ConfigTest extends TestCase
         $this->assertFalse($config->isDebug());
         $this->assertSame('db.internal', $config->get('database.host'));
         $this->assertSame('secret', $config->get('database.password'));
+        $this->assertSame('https://example.test', $config->get('app.url'));
         $this->assertSame('sqlite', $config->get('database.driver'));
         $this->assertArrayNotHasKey('IGNORED_VAR', $config->all());
     }

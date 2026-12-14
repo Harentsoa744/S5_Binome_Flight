@@ -86,3 +86,9 @@ la pagination à 8 produits limite cependant les données renvoyées à l'affich
 `.env.example` utilise `APP_ENV=production` et `APP_DEBUG=false`. `APP_DEBUG=true` ne doit
 être activé que pour le développement local. Le défaut de `app/config/config.php` est également
 `debug=false` afin de ne pas exposer les informations de débogage.
+
+## Mot de passe oublié
+
+Les liens de réinitialisation simulés sont écrits dans `app/log/mails.log`.
+Configurez `APP_URL` dans `.env` avec l'adresse publique du site, par exemple
+`APP_URL=http://localhost:8000`.

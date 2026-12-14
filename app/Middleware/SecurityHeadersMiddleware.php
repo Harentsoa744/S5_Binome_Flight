@@ -46,7 +46,7 @@ class SecurityHeadersMiddleware
         $response->header('Content-Security-Policy', $csp);
         $response->header('X-XSS-Protection', '1; mode=block');
         $response->header('X-Content-Type-Options', 'nosniff');
-        $response->header('Referrer-Policy', 'no-referrer-when-downgrade');
+        $response->header('Referrer-Policy', 'no-referrer');
         $response->header(
             'Strict-Transport-Security',
             'max-age=31536000; includeSubDomains; preload'
